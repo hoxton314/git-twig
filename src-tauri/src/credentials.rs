@@ -1,6 +1,7 @@
 //! Secrets stored in the OS credential store (Secret Service / Keychain /
 //! Windows Credential Manager) instead of `settings.json`.
 
+use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 use keyring_core::{Entry, Error as KeyringError};
@@ -58,16 +59,76 @@ fn ensure_store(rebuild: bool) -> Result<(), KeyringError> {
     Ok(())
 }
 
-/// Keyring backends block (D-Bus round trips, Keychain prompts), so run
-/// them off the async worker threads.
-async fn run<T, F>(f: F) -> Result<T, TwigError>
-where
-    T: Send + 'static,
-    F: Fn(&Entry) -> Result<T, KeyringError> + Send + 'static,
-{
-    run_as(GITHUB_ACCOUNT, f).await
+// ── Session cache ────────────────────────────────────────────────────
+
+/// Tokens already read from (or written to) the OS store in this session,
+/// by account; `None` means "known to be absent".
+///
+/// Hosting features ask for a token often: CI status polling, the PR panel,
+/// authenticated auto-fetch. Each keyring read is a D-Bus / Keychain round
+/// trip, and with setups that confirm every access (KeePassXC's "confirm
+/// when passwords are retrieved", a Secret Service collection that re-locks
+/// after idle, macOS "Allow" prompts) each read is a prompt, so a Twig left
+/// in the background kept asking for the keyring every so often. Tokens only
+/// change through Twig's own setters (which update this cache), so one read
+/// per account per session is enough. Errors are not cached: the next call
+/// tries the store again.
+static TOKEN_CACHE: Mutex<BTreeMap<String, Option<String>>> = Mutex::new(BTreeMap::new());
+
+fn cached(account: &str) -> Option<Option<String>> {
+    TOKEN_CACHE.lock().ok()?.get(account).cloned()
 }
 
+fn remember(account: &str, token: Option<String>) {
+    if let Ok(mut cache) = TOKEN_CACHE.lock() {
+        cache.insert(account.to_string(), token);
+    }
+}
+
+fn forget(account: &str) {
+    if let Ok(mut cache) = TOKEN_CACHE.lock() {
+        cache.remove(account);
+    }
+}
+
+/// Read a token, from the session cache when possible.
+async fn read_token(account: String) -> Result<Option<String>, TwigError> {
+    if let Some(hit) = cached(&account) {
+        return Ok(hit);
+    }
+    let token = run_as(account.clone(), |entry| match entry.get_password() {
+        Ok(token) if !token.is_empty() => Ok(Some(token)),
+        Ok(_) | Err(KeyringError::NoEntry) => Ok(None),
+        Err(e) => Err(e),
+    })
+    .await?;
+    remember(&account, token.clone());
+    Ok(token)
+}
+
+/// Store a token (or delete it when `token` is `None`/empty) and keep the
+/// session cache in step.
+async fn write_token(account: String, token: Option<String>) -> Result<(), TwigError> {
+    let token = token.filter(|t| !t.is_empty());
+    let value = token.clone();
+    let result = run_as(account.clone(), move |entry| match value.as_deref() {
+        Some(t) => entry.set_password(t),
+        None => match entry.delete_credential() {
+            Ok(()) | Err(KeyringError::NoEntry) => Ok(()),
+            Err(e) => Err(e),
+        },
+    })
+    .await;
+    match &result {
+        Ok(()) => remember(&account, token),
+        // The store may or may not have changed; read it again next time.
+        Err(_) => forget(&account),
+    }
+    result
+}
+
+/// Keyring backends block (D-Bus round trips, Keychain prompts), so run
+/// them off the async worker threads.
 async fn run_as<T, F>(account: impl Into<String>, f: F) -> Result<T, TwigError>
 where
     T: Send + 'static,
@@ -93,24 +154,12 @@ where
 
 /// Read the stored GitHub token, if any.
 pub async fn get_github_token() -> Result<Option<String>, TwigError> {
-    run(|entry| match entry.get_password() {
-        Ok(token) if !token.is_empty() => Ok(Some(token)),
-        Ok(_) | Err(KeyringError::NoEntry) => Ok(None),
-        Err(e) => Err(e),
-    })
-    .await
+    read_token(GITHUB_ACCOUNT.to_string()).await
 }
 
 /// Store the GitHub token, or delete it when `token` is `None` or empty.
 pub async fn set_github_token(token: Option<String>) -> Result<(), TwigError> {
-    run(move |entry| match token.as_deref().filter(|t| !t.is_empty()) {
-        Some(t) => entry.set_password(t),
-        None => match entry.delete_credential() {
-            Ok(()) | Err(KeyringError::NoEntry) => Ok(()),
-            Err(e) => Err(e),
-        },
-    })
-    .await
+    write_token(GITHUB_ACCOUNT.to_string(), token).await
 }
 
 // ── Hosting integrations: GitLab / Gitea tokens ─────────────────────
@@ -123,29 +172,29 @@ pub fn provider_account(provider: &str, host: &str) -> String {
 
 /// Read a provider token stored under `account` (see `provider_account`).
 pub async fn get_token_for(account: String) -> Result<Option<String>, TwigError> {
-    run_as(account, |entry| match entry.get_password() {
-        Ok(token) if !token.is_empty() => Ok(Some(token)),
-        Ok(_) | Err(KeyringError::NoEntry) => Ok(None),
-        Err(e) => Err(e),
-    })
-    .await
+    read_token(account).await
 }
 
 /// Store (or with `None`/empty, delete) a provider token.
 pub async fn set_token_for(account: String, token: Option<String>) -> Result<(), TwigError> {
-    run_as(account, move |entry| match token.as_deref().filter(|t| !t.is_empty()) {
-        Some(t) => entry.set_password(t),
-        None => match entry.delete_credential() {
-            Ok(()) | Err(KeyringError::NoEntry) => Ok(()),
-            Err(e) => Err(e),
-        },
-    })
-    .await
+    write_token(account, token).await
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A cached entry answers without touching the OS store (no store is
+    /// installed in unit tests, so a miss would error).
+    #[tokio::test]
+    async fn cached_tokens_skip_the_store() {
+        remember("twig-cache-test", Some("tok".into()));
+        assert_eq!(read_token("twig-cache-test".into()).await.unwrap().as_deref(), Some("tok"));
+        remember("twig-cache-absent", None);
+        assert_eq!(read_token("twig-cache-absent".into()).await.unwrap(), None);
+        forget("twig-cache-test");
+        assert_eq!(cached("twig-cache-test"), None);
+    }
 
     /// Round-trips through the real OS keyring, so it is opt-in:
     /// `cargo test -- --ignored keyring_round_trip`
