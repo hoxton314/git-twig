@@ -144,7 +144,7 @@ async fn open_dir(dir: &Path) -> Result<(), TwigError> {
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     let opener = "xdg-open";
 
-    let child = tokio::process::Command::new(opener)
+    let child = crate::process::command(opener)
         .arg(dir)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())

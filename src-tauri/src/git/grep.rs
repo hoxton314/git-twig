@@ -7,7 +7,6 @@ use std::process::Stdio;
 
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
-use tokio::process::Command;
 
 use crate::error::TwigError;
 use crate::git::writer::safe_ref;
@@ -119,7 +118,7 @@ pub async fn grep(repo_path: &Path, opts: &GrepOptions) -> Result<GrepResult, Tw
     let paths: Vec<&str> = opts.paths.iter().map(|p| p.trim()).filter(|p| !p.is_empty()).collect();
     args.extend(paths);
 
-    let mut child = Command::new("git")
+    let mut child = crate::process::command("git")
         .args(&args)
         .current_dir(repo_path)
         .stdin(Stdio::null())

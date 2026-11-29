@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use tokio::process::Command;
 
 use crate::error::TwigError;
 
@@ -18,7 +17,7 @@ pub struct GitConfig {
 }
 
 async fn git_config_get(key: &str) -> String {
-    let output = Command::new("git")
+    let output = crate::process::command("git")
         .args(["config", "--global", "--get", key])
         .output()
         .await;
@@ -34,7 +33,7 @@ async fn git_config_get(key: &str) -> String {
 async fn git_config_get_bool(key: &str) -> bool {
     // `--type=bool` makes git canonicalise every accepted spelling
     // (yes/on/1/True/...) to "true"/"false".
-    let output = Command::new("git")
+    let output = crate::process::command("git")
         .args(["config", "--global", "--type=bool", "--get", key])
         .output()
         .await;
@@ -62,7 +61,7 @@ async fn current_pull_mode() -> String {
 }
 
 async fn git_config_set(key: &str, value: &str) -> Result<(), TwigError> {
-    let output = Command::new("git")
+    let output = crate::process::command("git")
         .args(["config", "--global", "--", key, value])
         .output()
         .await
@@ -78,7 +77,7 @@ async fn git_config_set(key: &str, value: &str) -> Result<(), TwigError> {
 }
 
 async fn git_config_unset(key: &str) -> Result<(), TwigError> {
-    let output = Command::new("git")
+    let output = crate::process::command("git")
         .args(["config", "--global", "--unset-all", "--", key])
         .output()
         .await
@@ -98,7 +97,7 @@ async fn git_config_set_bool(key: &str, value: bool) -> Result<(), TwigError> {
 }
 
 async fn detect_lfs() -> bool {
-    let output = Command::new("git")
+    let output = crate::process::command("git")
         .args(["lfs", "version"])
         .output()
         .await;

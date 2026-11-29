@@ -56,7 +56,7 @@ pub fn open_with_default_app(target: &Path) -> Result<(), TwigError> {
     }
     #[cfg(target_os = "macos")]
     let cmd = {
-        let mut c = StdCommand::new("open");
+        let mut c = crate::process::std_command("open");
         c.arg("--").arg(target);
         c
     };
@@ -64,13 +64,13 @@ pub fn open_with_default_app(target: &Path) -> Result<(), TwigError> {
     let cmd = {
         // `explorer <file>` opens it with its associated program without
         // going through `cmd /c start`, which would re-parse the path.
-        let mut c = StdCommand::new("explorer");
+        let mut c = crate::process::std_command("explorer");
         c.arg(target);
         c
     };
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     let cmd = {
-        let mut c = StdCommand::new("xdg-open");
+        let mut c = crate::process::std_command("xdg-open");
         c.arg(target);
         c
     };
@@ -113,7 +113,7 @@ pub async fn reveal_in_file_manager(target: &Path) -> Result<(), TwigError> {
 
     #[cfg(target_os = "macos")]
     {
-        let mut c = StdCommand::new("open");
+        let mut c = crate::process::std_command("open");
         if select_file {
             c.arg("-R");
         }
@@ -123,7 +123,7 @@ pub async fn reveal_in_file_manager(target: &Path) -> Result<(), TwigError> {
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
-        let mut c = StdCommand::new("explorer");
+        let mut c = crate::process::std_command("explorer");
         if select_file {
             // explorer parses `/select,` itself; Windows paths cannot contain
             // `"`, so quoting the path verbatim is safe.
@@ -139,7 +139,7 @@ pub async fn reveal_in_file_manager(target: &Path) -> Result<(), TwigError> {
             // The freedesktop FileManager1 interface (Nautilus, Dolphin,
             // Nemo, Thunar, ...) highlights the item in its folder.
             let uri = file_uri(&existing);
-            let out = tokio::process::Command::new("dbus-send")
+            let out = crate::process::command("dbus-send")
                 .args([
                     "--session",
                     "--print-reply",
@@ -167,7 +167,7 @@ pub async fn reveal_in_file_manager(target: &Path) -> Result<(), TwigError> {
                 .map(Path::to_path_buf)
                 .unwrap_or_else(|| existing.clone())
         };
-        let mut c = StdCommand::new("xdg-open");
+        let mut c = crate::process::std_command("xdg-open");
         c.arg(dir);
         spawn_detached(c)
     }
@@ -341,7 +341,7 @@ pub async fn open_external_diff(
 
     let repo = repo_path.to_path_buf();
     tauri::async_runtime::spawn_blocking(move || -> Result<(), TwigError> {
-        let mut child = StdCommand::new("git")
+        let mut child = crate::process::std_command("git")
             .args(&args)
             .current_dir(&repo)
             .stdin(Stdio::null())

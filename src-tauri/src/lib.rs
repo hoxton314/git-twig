@@ -5,6 +5,7 @@ mod git;
 mod github;
 // Hosting integrations
 mod hosting;
+mod process;
 mod state;
 
 use state::AppState;
