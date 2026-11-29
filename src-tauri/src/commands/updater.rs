@@ -37,7 +37,7 @@ async fn exe_owned_by(tool: &str, query_flag: &str) -> bool {
     let Ok(exe) = std::env::current_exe().and_then(|p| p.canonicalize()) else {
         return false;
     };
-    tokio::process::Command::new(tool)
+    crate::process::command(tool)
         .arg(query_flag)
         .arg(exe)
         .stdin(std::process::Stdio::null())

@@ -63,6 +63,7 @@ A lightweight Git GUI desktop app built with Tauri v2 (Rust backend + Svelte 5 f
 | `src/lib/keybindings.ts` | Global keybinding registry, shortcut parsing, action dispatch |
 | `src-tauri/src/commands/stash.rs` | Stash operations: list, push, pop, apply, drop |
 | `src/components/staging/StashPanel.svelte` | Stash management UI (collapsible panel in staging area) |
+| `src-tauri/src/credentials.rs` | Tokens in the OS keyring (Secret Service / Keychain / Credential Manager), cached in memory per session so polling never re-prompts the keyring; write only through the `set_*` functions so the cache stays in step |
 | `src-tauri/src/github.rs` | GitHub REST API client (types, HTTP calls, URL parsing) |
 | `src-tauri/src/commands/github.rs` | GitHub Tauri commands (validate, list, clone, create repo/PR) |
 | `src/lib/types/github.ts` | GitHub TypeScript interfaces |
@@ -113,6 +114,7 @@ Long-running commands report progress with `app.emit("<event>", payload)` (`taur
 - **Context menus**: `src/components/shared/ContextMenu.svelte` -- pass `x`, `y` (from the `contextmenu` event), `items: MenuItem[]` (`label`, `action`, `shortcut`, `danger`, `disabled`, `separator`), `onclose`. Handles viewport clamping, Esc, arrow keys, click-outside. The browser's default menu is disabled globally in `main.ts`.
 - **Notifications**: `toast(kind, message, opts)` / `toastError(title, err)` from `src/lib/stores/toasts.ts` (rendered by `Toaster.svelte` in `AppShell`). Prefer toasts over blocking `message()` dialogs for operation results; keep `ask()`/`Modal` for confirmations.
 - **Confirmations** for destructive actions use `ask()` from `@tauri-apps/plugin-dialog` and respect `$settings.confirm_destructive_ops`.
+- **Child processes**: build every `git`/`gpg`/`ssh-keygen`/… command with `crate::process::command` (tokio) or `std_command` (std), never `Command::new` -- on Windows they set `CREATE_NO_WINDOW` so no console window flashes per call (#103). `process::tests::no_raw_command_spawns` fails CI otherwise; only `commands/launch.rs` (user's terminal/editor) is exempt.
 - **Git CLI helpers** in `git/writer.rs` are `pub(crate)`: `run_git`, `run_git_paths` (literal pathspecs after `--`), `safe_ref` (reject leading `-`), `rev_exists`. Always pass `--` before paths and validate refs with `safe_ref`.
 
 ### Adding a new component

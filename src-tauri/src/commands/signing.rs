@@ -6,7 +6,6 @@
 use std::path::Path;
 
 use serde::Serialize;
-use tokio::process::Command;
 
 use crate::error::TwigError;
 use crate::git::writer::run_git;
@@ -91,7 +90,7 @@ pub(crate) fn ssh_keys(ssh_dir: &Path, agent_listing: &str) -> Vec<SigningKey> {
 }
 
 async fn output_of(program: &str, args: &[&str]) -> Option<String> {
-    let out = Command::new(program)
+    let out = crate::process::command(program)
         .args(args)
         .stdin(std::process::Stdio::null())
         .output()
@@ -140,7 +139,7 @@ async fn sign_test_commit(global_config: Option<&Path>) -> Result<crate::git::wr
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir)?;
     let git = |args: &[&str]| {
-        let mut cmd = Command::new("git");
+        let mut cmd = crate::process::command("git");
         cmd.args(args).current_dir(&dir).stdin(std::process::Stdio::null());
         if let Some(cfg) = global_config {
             cmd.env("GIT_CONFIG_GLOBAL", cfg).env("GIT_CONFIG_NOSYSTEM", "1");

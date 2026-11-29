@@ -259,7 +259,7 @@ async fn mbox_subjects(repo_path: &Path, file: &Path) -> Result<(usize, Vec<Stri
 /// `git mailinfo <msg> <patch> < mail`: the header summary on stdout.
 async fn mailinfo(repo_path: &Path, mail: &Path, scratch: &Path) -> Result<String, TwigError> {
     let input = std::fs::File::open(mail)?;
-    let out = tokio::process::Command::new("git")
+    let out = crate::process::command("git")
         .arg("mailinfo")
         .arg(scratch.join("msg"))
         .arg(scratch.join("patch"))

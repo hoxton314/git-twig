@@ -101,7 +101,7 @@ pub async fn pickaxe(
     args.extend(tips.iter().map(String::as_str));
     args.push("--");
     args.extend(paths.iter().map(|p| p.trim()).filter(|p| !p.is_empty()));
-    let mut cmd = Command::new("git");
+    let mut cmd = crate::process::command("git");
     cmd.args(&args).env("GIT_TERMINAL_PROMPT", "0");
     let output = run_exclusive(repo_path, cmd).await?;
     if !output.status.success() {

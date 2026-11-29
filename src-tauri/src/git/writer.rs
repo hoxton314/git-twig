@@ -2,7 +2,6 @@
 //! Uses system `git` via tokio::process::Command for safety and LFS compatibility.
 use std::path::Path;
 use std::process::Stdio;
-use tokio::process::Command;
 
 use crate::error::TwigError;
 
@@ -14,7 +13,7 @@ pub struct GitOutput {
 }
 
 pub(crate) async fn run_git(repo_path: &Path, args: &[&str]) -> Result<GitOutput, TwigError> {
-    let mut cmd = Command::new("git");
+    let mut cmd = crate::process::command("git");
     // HTTPS auth env, when running inside `hosting::net_auth::with_network_auth`.
     crate::hosting::net_auth::apply_env(&mut cmd);
     let output = cmd

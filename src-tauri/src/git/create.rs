@@ -4,7 +4,6 @@ use std::path::Path;
 use std::process::Stdio;
 
 use tokio::io::AsyncReadExt;
-use tokio::process::Command;
 
 use crate::error::TwigError;
 use crate::git::writer::{run_git, safe_ref, GitOutput};
@@ -78,7 +77,7 @@ pub async fn clone_repo(
         }
     }
 
-    let mut child = Command::new("git")
+    let mut child = crate::process::command("git")
         .args(["clone", "--progress", "--", url, dest])
         .stdin(Stdio::null())
         .stdout(Stdio::null())

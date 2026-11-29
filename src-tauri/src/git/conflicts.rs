@@ -5,7 +5,6 @@ use std::process::Stdio;
 
 use git2::{Repository, RepositoryState};
 use serde::Serialize;
-use tokio::process::Command;
 
 use crate::error::TwigError;
 use crate::git::writer::{run_git, run_git_paths, GitOutput};
@@ -20,7 +19,7 @@ pub(crate) async fn run_git_noedit(
     args: &[&str],
     envs: &[(&str, &str)],
 ) -> Result<GitOutput, TwigError> {
-    let mut cmd = Command::new("git");
+    let mut cmd = crate::process::command("git");
     cmd.args(args)
         .current_dir(repo_path)
         .stdin(Stdio::null())
