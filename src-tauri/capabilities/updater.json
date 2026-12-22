@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "updater",
   "description": "Allows checking and installing updates",
-  "windows": ["main"],
+  "windows": ["main", "win-*"],
   "permissions": [
     "updater:default",
     "process:allow-restart",

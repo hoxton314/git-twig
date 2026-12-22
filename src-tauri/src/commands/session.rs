@@ -84,24 +84,28 @@ fn session_file(app: &tauri::AppHandle) -> Result<PathBuf, TwigError> {
     Ok(dir.join("session.json"))
 }
 
-fn read_file(file: &PathBuf) -> SessionFile {
-    let Ok(json) = fs::read_to_string(file) else {
-        return SessionFile::default();
+/// A missing file is an empty session. Any other read error is returned, so
+/// that a session which merely can't be read is not saved over.
+fn read_file(file: &PathBuf) -> Result<SessionFile, TwigError> {
+    let json = match fs::read_to_string(file) {
+        Ok(json) => json,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(SessionFile::default()),
+        Err(e) => return Err(e.into()),
     };
-    match serde_json::from_str::<SessionFile>(&json) {
+    Ok(match serde_json::from_str::<SessionFile>(&json) {
         Ok(s) => s,
         Err(e) => {
             // A corrupt session must not block startup; fall back to no tabs.
             quarantine_corrupt(file, &e);
             SessionFile::default()
         }
-    }
+    })
 }
 
 fn update(app: &tauri::AppHandle, f: impl FnOnce(&mut SessionFile)) -> Result<(), TwigError> {
     let _guard = SESSION_LOCK.lock().map_err(|_| TwigError::Lock)?;
     let file = session_file(app)?;
-    let mut data = read_file(&file);
+    let mut data = read_file(&file)?;
     f(&mut data);
     write_atomic(&file, &serde_json::to_string_pretty(&data)?, false)
 }
@@ -125,7 +129,7 @@ pub async fn save_session(
 #[tauri::command]
 pub async fn load_session(app: tauri::AppHandle, window: tauri::Window) -> Result<Session, TwigError> {
     let _guard = SESSION_LOCK.lock().map_err(|_| TwigError::Lock)?;
-    Ok(read_file(&session_file(&app)?).session_for(window.label()))
+    Ok(read_file(&session_file(&app)?)?.session_for(window.label()))
 }
 
 /// The calling window is being closed while others stay open: drop its
@@ -146,7 +150,7 @@ pub async fn forget_other_windows(app: tauri::AppHandle) -> Result<(), TwigError
 #[tauri::command]
 pub async fn saved_windows(app: tauri::AppHandle) -> Result<Vec<String>, TwigError> {
     let _guard = SESSION_LOCK.lock().map_err(|_| TwigError::Lock)?;
-    Ok(read_file(&session_file(&app)?).extra_windows())
+    Ok(read_file(&session_file(&app)?)?.extra_windows())
 }
 
 fn valid_label(label: &str) -> bool {
@@ -163,7 +167,7 @@ pub(crate) fn create_window(app: &tauri::AppHandle, label: Option<String>) -> Re
             // Not open and not saved by a closed-but-remembered window.
             let saved = {
                 let _guard = SESSION_LOCK.lock().map_err(|_| TwigError::Lock)?;
-                read_file(&session_file(app)?).windows
+                read_file(&session_file(app)?)?.windows
             };
             (2..)
                 .map(|n| format!("win-{n}"))

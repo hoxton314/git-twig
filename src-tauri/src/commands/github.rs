@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use tauri::State;
 
 use crate::commands::repo::RepoInfo;
-use crate::commands::settings::read_legacy_token;
+use crate::commands::settings::{read_legacy_token, store_github_token};
 use crate::credentials;
 use crate::error::TwigError;
 use crate::github::{self, GitHubPullRequest, GitHubRemoteInfo, GitHubRepo, GitHubUser, RepoListPage};
@@ -14,7 +14,7 @@ use crate::state::AppState;
 // ── Helpers ──────────────────────────────────────────────────────────
 
 pub(crate) async fn get_token(app: &tauri::AppHandle) -> Result<String, TwigError> {
-    let stored = credentials::get_github_token().await;
+    let stored = credentials::get_github_token(&endpoint(app).host).await;
     if let Ok(Some(token)) = stored {
         return Ok(token);
     }
@@ -33,8 +33,8 @@ pub(crate) async fn get_token(app: &tauri::AppHandle) -> Result<String, TwigErro
 
 /// Store (or with `None`/empty, remove) the GitHub token in the OS keyring.
 #[tauri::command]
-pub async fn github_set_token(token: Option<String>) -> Result<(), TwigError> {
-    credentials::set_github_token(token.map(|t| t.trim().to_string())).await
+pub async fn github_set_token(app: tauri::AppHandle, token: Option<String>) -> Result<(), TwigError> {
+    store_github_token(&app, token).await
 }
 
 /// Whether a GitHub token is configured. The token itself never leaves Rust.

@@ -33,22 +33,51 @@ pub(crate) fn apply_env(cmd: &mut tokio::process::Command) {
     });
 }
 
+/// Whether the current [`with_network_auth`] scope supplies a token.
+pub(crate) fn is_active() -> bool {
+    GIT_ENV.try_with(|vars| !vars.is_empty()).unwrap_or(false)
+}
+
+/// Whether git failed because the server refused the token (it expired or was
+/// revoked) and there was nothing else to try. [`auth_header_env`] keeps
+/// these messages in English.
+pub(crate) fn token_refused(stderr: &str) -> bool {
+    ["Authentication failed for", "could not read Username", "could not read Password"]
+        .iter()
+        .any(|m| stderr.contains(m))
+}
+
 /// Environment that makes git send `Authorization` to `https://{host}/`
-/// only. `existing_count` is a `GIT_CONFIG_COUNT` already present in the
+/// only.
+///
+/// Credential helpers are switched off for that host: when the server
+/// refuses the token, git would ask them for a login, retry with our header
+/// still attached, and then tell them to *erase* the login that never had a
+/// chance. Callers retry without this environment instead ([`token_refused`]).
+/// `existing_count` is a `GIT_CONFIG_COUNT` already present in the
 /// environment, which we extend instead of clobbering.
 pub(crate) fn auth_header_env(
     host: &str,
     token: &str,
     existing_count: Option<&str>,
 ) -> Vec<(String, String)> {
+    auth_env_for_url(&format!("https://{host}"), token, existing_count)
+}
+
+fn auth_env_for_url(base: &str, token: &str, existing_count: Option<&str>) -> Vec<(String, String)> {
     let n = existing_count
         .and_then(|c| c.trim().parse::<usize>().ok())
         .unwrap_or(0);
     let basic = base64::engine::general_purpose::STANDARD.encode(format!("x-access-token:{token}"));
     vec![
-        ("GIT_CONFIG_COUNT".to_string(), (n + 1).to_string()),
-        (format!("GIT_CONFIG_KEY_{n}"), format!("http.https://{host}/.extraheader")),
+        ("GIT_CONFIG_COUNT".to_string(), (n + 2).to_string()),
+        (format!("GIT_CONFIG_KEY_{n}"), format!("http.{base}/.extraheader")),
         (format!("GIT_CONFIG_VALUE_{n}"), format!("AUTHORIZATION: basic {basic}")),
+        (format!("GIT_CONFIG_KEY_{}", n + 1), format!("credential.{base}.helper")),
+        (format!("GIT_CONFIG_VALUE_{}", n + 1), String::new()),
+        // No askpass dialog on this attempt either.
+        ("GIT_ASKPASS".to_string(), String::new()),
+        ("LANGUAGE".to_string(), "en".to_string()),
     ]
 }
 
@@ -115,7 +144,7 @@ mod tests {
     #[test]
     fn header_env_is_host_scoped() {
         let env = auth_header_env("github.com", "tok", None);
-        assert_eq!(env[0], ("GIT_CONFIG_COUNT".into(), "1".into()));
+        assert_eq!(env[0], ("GIT_CONFIG_COUNT".into(), "2".into()));
         assert_eq!(
             env[1],
             ("GIT_CONFIG_KEY_0".into(), "http.https://github.com/.extraheader".into())
@@ -130,7 +159,7 @@ mod tests {
     #[test]
     fn header_env_extends_existing_count() {
         let env = auth_header_env("ghe.corp.io", "t", Some("2"));
-        assert_eq!(env[0].1, "3");
+        assert_eq!(env[0].1, "4");
         assert_eq!(env[1].0, "GIT_CONFIG_KEY_2");
         assert_eq!(env[1].1, "http.https://ghe.corp.io/.extraheader");
         assert_eq!(env[2].0, "GIT_CONFIG_VALUE_2");
@@ -157,6 +186,63 @@ mod tests {
             .await
             .unwrap();
         assert!(outside.stdout.trim().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A "dumb" git server that accepts only `user:good`.
+    async fn serve_git(listener: tokio::net::TcpListener) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let good = base64::engine::general_purpose::STANDARD.encode("user:good");
+        while let Ok((mut sock, _)) = listener.accept().await {
+            let mut req = Vec::new();
+            let mut buf = [0u8; 4096];
+            while !req.windows(4).any(|w| w == b"\r\n\r\n") {
+                match sock.read(&mut buf).await {
+                    Ok(n) if n > 0 => req.extend_from_slice(&buf[..n]),
+                    _ => break,
+                }
+            }
+            let req = String::from_utf8_lossy(&req).to_string();
+            let auth: Vec<&str> =
+                req.lines().filter(|l| l.to_ascii_lowercase().starts_with("authorization:")).collect();
+            let resp = if auth.len() == 1 && auth[0].ends_with(&good) {
+                let body = format!("{}\trefs/heads/main\n", "1".repeat(40));
+                format!("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
+            } else {
+                "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"t\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".into()
+            };
+            let _ = sock.write_all(resp.as_bytes()).await;
+        }
+    }
+
+    /// An expired Twig token must neither break a repo the user's own login
+    /// can access nor make git erase that login.
+    #[tokio::test]
+    async fn refused_token_falls_back_to_the_users_credentials() {
+        use crate::git::writer::run_git;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let host = format!("127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let server = tokio::spawn(serve_git(listener));
+
+        let dir = std::env::temp_dir().join(format!("twig-netauth-refused-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(run_git(&dir, &["init", "-q"]).await.unwrap().success);
+        let store = dir.join("credentials");
+        let saved = format!("http://user:good@{host}\n");
+        std::fs::write(&store, &saved).unwrap();
+        // Only this helper, whatever the machine's own config has.
+        run_git(&dir, &["config", "credential.helper", ""]).await.unwrap();
+        let helper = format!("store --file={}", store.display());
+        run_git(&dir, &["config", "--add", "credential.helper", &helper]).await.unwrap();
+
+        let url = format!("http://{host}/r.git");
+        let env = auth_env_for_url(&format!("http://{host}"), "expired", None);
+        let out = GIT_ENV.scope(env, run_git(&dir, &["ls-remote", "--heads", &url])).await.unwrap();
+        assert!(out.success, "{}", out.stderr);
+        assert!(out.stdout.contains("refs/heads/main"));
+        assert!(std::fs::read_to_string(&store).unwrap().contains("user:good@"), "login erased");
+        server.abort();
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

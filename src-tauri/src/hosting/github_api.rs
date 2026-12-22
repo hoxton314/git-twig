@@ -377,6 +377,27 @@ async fn get_json(client: &Client, url: String, token: &str) -> Result<Value, Tw
     Ok(resp.json().await?)
 }
 
+/// All pages of a list wrapped in an object (`{"statuses": […]}`), merged
+/// into the first page's object. A failure on page 2 must not read as green.
+async fn get_json_pages(client: &Client, url: &str, key: &str, token: &str) -> Result<Value, TwigError> {
+    let mut merged = Value::Null;
+    for page in 1..=20 {
+        let mut v = get_json(client, format!("{url}?per_page=100&page={page}"), token).await?;
+        let items = v.get_mut(key).and_then(Value::as_array_mut).map(std::mem::take).unwrap_or_default();
+        let last = items.len() < 100;
+        if page == 1 {
+            merged = v;
+        }
+        if let Some(all) = merged.get_mut(key).and_then(Value::as_array_mut) {
+            all.extend(items);
+        }
+        if last {
+            break;
+        }
+    }
+    Ok(merged)
+}
+
 pub async fn ci_status(
     client: &Client,
     ep: &GitHubEndpoint,
@@ -386,9 +407,10 @@ pub async fn ci_status(
     sha: &str,
 ) -> Result<CiStatus, TwigError> {
     let base = format!("{}/repos/{owner}/{repo}/commits/{sha}", ep.api_base);
+    let (status_url, runs_url) = (format!("{base}/status"), format!("{base}/check-runs"));
     let (combined, runs) = tokio::join!(
-        get_json(client, format!("{base}/status?per_page=100"), token),
-        get_json(client, format!("{base}/check-runs?per_page=100"), token),
+        get_json_pages(client, &status_url, "statuses", token),
+        get_json_pages(client, &runs_url, "check_runs", token),
     );
     match (combined, runs) {
         (Err(e), Err(_)) => Err(e),
