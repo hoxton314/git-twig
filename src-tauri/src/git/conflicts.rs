@@ -220,6 +220,20 @@ pub fn read_conflicts(repo: &Repository) -> Result<Vec<ConflictFile>, TwigError>
     Ok(out)
 }
 
+/// Whether the rebase in progress does more than replay commits. Git marks every
+/// rebase as "interactive" on disk, so the todo list is what tells them apart.
+pub(crate) fn rebase_is_edited(gitdir: &Path) -> bool {
+    ["done", "git-rebase-todo"].iter().any(|name| {
+        let todo = std::fs::read_to_string(gitdir.join("rebase-merge").join(name)).unwrap_or_default();
+        todo.lines().filter_map(|l| l.split_whitespace().next()).any(|command| {
+            matches!(
+                command,
+                "reword" | "r" | "edit" | "e" | "squash" | "s" | "fixup" | "f" | "exec" | "x" | "break" | "b" | "drop" | "d"
+            )
+        })
+    })
+}
+
 /// Determine which multi-step operation (if any) is in progress.
 pub fn read_operation_state(repo: &Repository) -> Result<RepoOperationState, TwigError> {
     let gitdir = repo.path().to_path_buf();
@@ -234,7 +248,7 @@ pub fn read_operation_state(repo: &Repository) -> Result<RepoOperationState, Twi
             ("cherry_pick", false)
         }
         RepositoryState::Bisect => ("bisect", false),
-        RepositoryState::RebaseInteractive => ("rebase", true),
+        RepositoryState::RebaseInteractive => ("rebase", rebase_is_edited(&gitdir)),
         RepositoryState::Rebase
         | RepositoryState::RebaseMerge
         | RepositoryState::ApplyMailboxOrRebase => ("rebase", false),
@@ -840,6 +854,8 @@ mod tests {
         let repo = Repository::open(&dir).unwrap();
         let st = read_operation_state(&repo).unwrap();
         assert_eq!(st.kind, "rebase");
+        assert!(!st.interactive);
+        assert_eq!(crate::git::repo_state::repo_status_summary(&repo).unwrap().state, "rebase");
         assert_eq!(st.head_name.as_deref(), Some("feature"));
         assert_eq!(st.step, Some(1));
         assert_eq!(st.total, Some(1));
@@ -855,6 +871,11 @@ mod tests {
         assert!(out.success, "{}", out.stderr);
         let repo = Repository::open(&dir).unwrap();
         assert_eq!(read_operation_state(&repo).unwrap().kind, "none");
+
+        let out = run_git_noedit(&dir, &["rebase", "-i", "--exec", "false", "HEAD~1"], &[]).await.unwrap();
+        assert!(!out.success);
+        let st = read_operation_state(&Repository::open(&dir).unwrap()).unwrap();
+        assert!(st.interactive);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

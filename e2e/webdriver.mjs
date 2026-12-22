@@ -1,4 +1,4 @@
-// Minimal W3C WebDriver client (just what the smoke tests use), on Node's
+// Minimal W3C WebDriver client (just what the scenarios use), on Node's
 // built-in fetch — no WebdriverIO dependency.
 const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
 

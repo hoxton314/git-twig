@@ -114,7 +114,8 @@ Long-running commands report progress with `app.emit("<event>", payload)` (`taur
 - **Context menus**: `src/components/shared/ContextMenu.svelte` -- pass `x`, `y` (from the `contextmenu` event), `items: MenuItem[]` (`label`, `action`, `shortcut`, `danger`, `disabled`, `separator`), `onclose`. Handles viewport clamping, Esc, arrow keys, click-outside. The browser's default menu is disabled globally in `main.ts`.
 - **Notifications**: `toast(kind, message, opts)` / `toastError(title, err)` from `src/lib/stores/toasts.ts` (rendered by `Toaster.svelte` in `AppShell`). Prefer toasts over blocking `message()` dialogs for operation results; keep `ask()`/`Modal` for confirmations.
 - **Confirmations** for destructive actions use `ask()` from `@tauri-apps/plugin-dialog` and respect `$settings.confirm_destructive_ops`.
-- **Background tabs**: a `refresh*(path)` store function returns early (before bumping its generation counter) when `path` isn't the active repo, or it would cancel the visible repo's load. Capture `path` before any `await`/dialog and pass it on; never re-read `$activeRepoPath` afterwards (tests: `stores/refreshRaces.test.ts`).
+- **Background tabs**: a `refresh*(path)` store function returns early (before bumping its generation counter) when `path` isn't the active repo, or it would cancel the visible repo's load. Actions that work on a repository take its `path` as a required first argument; a click handler reads `$activeRepoPath` once, before any `await`/dialog, and passes it on. `src/lib/guards/activeRepo.test.ts` fails CI when the active tab is read after an `await`, used as a fallback, or imported into a module not on its list; `// active-repo-ok: <why>` on the line above allows a deliberate read. Dialog stores hold `{ path, … }` so a dialog hides over other tabs and closes with its own (tests: `stores/refreshRaces.test.ts`).
+- **IPC contract**: `src/lib/guards/ipc.test.ts` compares every `#[tauri::command]` with the `invoke()` calls (names, arguments, registration in `lib.rs`) and the fields of `Serialize` structs with the TypeScript interface of the same name. Give both sides the same type name so they are compared.
 - **Undo of HEAD moves**: pass `CommitOpResult.new_head` back as `expected`; the backend refuses when HEAD or the branch has moved since.
 - **Settings view**: open/leave it with `openSettings()`/`closeSettings()` (`stores/repos.ts`); there is no active repo while it is shown, "This repository" uses `settingsRepoPath`.
 - **Child processes**: build every `git`/`gpg`/`ssh-keygen`/… command with `crate::process::command` (tokio) or `std_command` (std), never `Command::new` -- on Windows they set `CREATE_NO_WINDOW` so no console window flashes per call (#103). `process::tests::no_raw_command_spawns` fails CI otherwise; only `commands/launch.rs` (user's terminal/editor) is exempt. In an AppImage they also restore the host's `PATH`/`LD_LIBRARY_PATH`/… (`process::unbundled_env`), otherwise system git and hooks load the bundled libraries.
@@ -139,7 +140,8 @@ npm run build            # Frontend only build
 npm run check            # TypeScript + Svelte type checking
 npm test                 # Frontend unit tests (Vitest, `src/**/*.test.ts`)
 npm run tauri build -- --debug --no-bundle && xvfb-run -a -s "-screen 0 1440x900x24" npm run test:e2e
-                         # E2E smoke tests (e2e/smoke.mjs; needs tauri-driver + WebKitWebDriver)
+                         # E2E scenarios (e2e/scenarios; needs tauri-driver + WebKitWebDriver);
+                         # add `-- conflicts sync` to run only some of them
 ```
 
 Rust-only check:
@@ -165,8 +167,9 @@ all of them green locally before pushing. Releases are built separately by `rele
 
 ### Frontend
 
-- E2E: `e2e/smoke.mjs` drives the debug build through `tauri-driver` with a tiny W3C WebDriver client (`e2e/webdriver.mjs`, no WebdriverIO). It runs in throwaway XDG dirs, git config and repo, and opens the repo via a pre-written `session.json`. CI runs it in the `e2e` job (ubuntu-22.04, `webkit2gtk-driver`, Xvfb; failure screenshot + HTML are uploaded as artifacts). Select elements by existing `aria-label`s/classes; row actions only show on hover/selection, so click the row first. Arch's `webkit2gtk-4.1` ships no `WebKitWebDriver`, so locally it may only run in CI.
-- Unit tests: Vitest in the `node` environment, next to the code (`foo.ts` → `foo.test.ts`). Test pure logic and stores; mock `../tauri` with `vi.mock` (see `stores/graph.test.ts`) and stub `window`/`document` where needed (see `keybindings.test.ts`). UI behaviour belongs in the e2e smoke tests.
+- E2E: `e2e/run.mjs` runs `e2e/scenarios/*.mjs` against the debug build through `tauri-driver` with a tiny W3C WebDriver client (`e2e/webdriver.mjs`, no WebdriverIO). `e2e/harness.mjs` gives each scenario its own app, throwaway XDG dirs, git config and repositories (opened via a pre-written `session.json`) and user-level actions (`app.click`, `app.menu`, `app.action` for the command palette, `app.tab`, `app.refocus`). A step also fails when the page logs an error. Assert on the repository (`repo.log()`, `repo.status()`, file contents), not only on the UI. CI runs it in the `e2e` job (ubuntu-22.04, `webkit2gtk-driver`, Xvfb; failure screenshot + HTML are uploaded as artifacts). Select elements by existing `aria-label`s/classes; row actions only show on hover/selection, so click the row first.
+- E2E on Arch: `webkit2gtk-4.1` ships no `WebKitWebDriver`, but the one from the `webkitgtk-6.0` package of the same version works. To run scenarios in parallel give each its own `TWIG_E2E_PORT` and display (`xvfb-run -n <number>`; `-a` races when started at once and looks like a page crash).
+- Unit tests: Vitest in the `node` environment, next to the code (`foo.ts` → `foo.test.ts`). Test pure logic and stores; mock `../tauri` with `vi.mock` (see `stores/graph.test.ts`) and stub `window`/`document` where needed (see `keybindings.test.ts`). UI behaviour belongs in the e2e scenarios.
 
 - Svelte 5 runes (`$state`, `$derived`, `$effect`, `$props`) -- no legacy `let` reactivity
 - TailwindCSS v4 with custom `@theme` tokens in `app.css` -- use `var(--color-*)` for colors
