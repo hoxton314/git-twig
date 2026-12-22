@@ -11,8 +11,7 @@ Order within a release is rough priority.
 
 - [x] Hands-on QA pass over every 0.3 feature; fix what breaks. Highest risk: interactive rebase,
   line staging, conflict resolution, history pagination.
-- [ ] Verify hosting integrations against live services: pull requests, CI status, GitLab, Gitea.
-  (GitHub verified by an opt-in live test; GitLab and Gitea still need accounts.)
+- [x] Verify hosting integrations against live services: pull requests, CI status, GitLab, Gitea.
 - [x] CI on every push and pull request (type check, build, clippy, tests) via `.github/workflows/ci.yml`.
 - [ ] Settle open decisions: ~~whether whitespace-only changes are hidden by default~~ (shown, like git); register the
   OAuth app to enable "Sign in with GitHub" (the build reads `TWIG_GITHUB_OAUTH_CLIENT_ID`;

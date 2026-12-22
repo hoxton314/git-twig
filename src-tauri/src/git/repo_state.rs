@@ -4,6 +4,7 @@ use git2::{BranchType, Repository, RepositoryState};
 use serde::Serialize;
 
 use crate::error::TwigError;
+use crate::git::conflicts::rebase_is_edited;
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct RepoStatusSummary {
@@ -40,7 +41,11 @@ pub fn state_name(state: RepositoryState) -> &'static str {
 }
 
 pub fn repo_status_summary(repo: &Repository) -> Result<RepoStatusSummary, TwigError> {
-    let state = state_name(repo.state()).to_string();
+    let state = match repo.state() {
+        RepositoryState::RebaseInteractive if !rebase_is_edited(repo.path()) => "rebase",
+        state => state_name(state),
+    }
+    .to_string();
     let detached = repo.head_detached().unwrap_or(false);
 
     let head = match repo.head() {

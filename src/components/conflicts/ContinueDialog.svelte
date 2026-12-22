@@ -7,18 +7,18 @@
     operationState,
     operationBusy,
     operationLabel,
+    dialogVisible,
   } from "../../lib/stores/operation";
+  import { activeRepoPath } from "../../lib/stores/repos";
   import { t } from "../../lib/i18n";
 
   const st = $derived($operationState);
   const dialog = $derived($continueDialog);
   let message = $state("");
-  let wasOpen = false;
 
   // Load the prepared message each time the dialog opens.
   $effect(() => {
-    if (dialog.open && !wasOpen) message = dialog.message;
-    wasOpen = dialog.open;
+    if (dialog) message = dialog.message;
   });
 
   const kind = $derived(st?.kind ?? "none");
@@ -27,16 +27,17 @@
   );
 
   function close() {
-    continueDialog.set({ open: false, message: "" });
+    continueDialog.set(null);
   }
 
   async function submit() {
-    if (!message.trim() || $operationBusy) return;
+    if (!dialog || !message.trim() || $operationBusy) return;
+    const { path } = dialog;
     // A merge that fails (a hook said no) stays open, or the edited message
     // would be lost; git keeps it itself for the other operations.
     const keepOnFailure = kind === "merge";
     if (!keepOnFailure) close();
-    const ok = await continueOperation(message);
+    const ok = await continueOperation(path, message);
     if (ok && keepOnFailure) close();
   }
 
@@ -48,7 +49,7 @@
   }
 </script>
 
-<Modal open={dialog.open} {title} onclose={close} width="560px">
+<Modal open={dialogVisible(dialog, $activeRepoPath)} {title} onclose={close} width="560px">
   <div class="body">
     <p class="hint">
       {#if kind === "rebase"}

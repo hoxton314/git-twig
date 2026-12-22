@@ -18,10 +18,10 @@ export const addWorktreeOpen = writable(false);
 
 let gen = 0;
 
-export async function refreshRepoTools(path?: string) {
-  const p = path ?? get(activeRepoPath);
+/** Reload submodules and worktrees of `p` (shown only while it is the active repo). */
+export async function refreshRepoTools(p: string) {
   // Not for a background tab: it would cancel the visible repo's load.
-  if (!p || p !== get(activeRepoPath)) return;
+  if (p !== get(activeRepoPath)) return;
   const g = ++gen;
   const [subs, wts] = await Promise.allSettled([tauri.listSubmodules(p), tauri.listWorktrees(p)]);
   if (g !== gen || get(activeRepoPath) !== p) return;
@@ -37,9 +37,12 @@ activeRepoPath.subscribe((p) => {
   lastPath = p;
   submodules.set([]);
   worktrees.set([]);
+  // The dialog is filled in for one repository.
+  addWorktreeOpen.set(false);
 });
 commitGraph.subscribe((g) => {
-  if (g) refreshRepoTools();
+  const p = get(activeRepoPath);
+  if (g && p) refreshRepoTools(p);
 });
 
 /** Open a directory (submodule / worktree) as a new repo tab. */
@@ -52,8 +55,12 @@ export async function openAsTab(dir: string) {
   }
 }
 
-async function runOp(title: string, op: () => Promise<{ success: boolean; message: string }>, okMsg: string) {
-  const p = get(activeRepoPath);
+async function runOp(
+  p: string,
+  title: string,
+  op: () => Promise<{ success: boolean; message: string }>,
+  okMsg: string,
+) {
   try {
     const res = await op();
     if (res.success) toast("success", okMsg);
@@ -61,24 +68,22 @@ async function runOp(title: string, op: () => Promise<{ success: boolean; messag
   } catch (err) {
     toastError(title, err);
   } finally {
-    if (p) {
-      await refreshRepoTools(p);
-      refreshAll(p);
-    }
+    await refreshRepoTools(p);
+    refreshAll(p);
   }
 }
 
 let submoduleBusy = false;
 
-export async function updateSubmodules(subPath?: string) {
-  const p = get(activeRepoPath);
-  if (!p || submoduleBusy) return;
+export async function updateSubmodules(p: string, subPath: string | null) {
+  if (submoduleBusy) return;
   submoduleBusy = true;
   try {
     toast("info", subPath ? tr("worktrees.submoduleUpdating", { path: subPath }) : tr("worktrees.submodulesUpdating"), { duration: 2000 });
     await runOp(
+      p,
       tr("worktrees.submoduleUpdateFailed"),
-      () => tauri.submoduleUpdate(p, subPath),
+      () => tauri.submoduleUpdate(p, subPath ?? undefined),
       subPath ? tr("worktrees.submoduleUpdated", { path: subPath }) : tr("worktrees.submodulesUpdated"),
     );
   } finally {
@@ -86,8 +91,6 @@ export async function updateSubmodules(subPath?: string) {
   }
 }
 
-export async function syncSubmodules(subPath?: string) {
-  const p = get(activeRepoPath);
-  if (!p) return;
-  await runOp(tr("worktrees.submoduleSyncFailed"), () => tauri.submoduleSync(p, subPath), tr("worktrees.submodulesSynced"));
+export async function syncSubmodules(p: string, subPath: string | null) {
+  await runOp(p, tr("worktrees.submoduleSyncFailed"), () => tauri.submoduleSync(p, subPath ?? undefined), tr("worktrees.submodulesSynced"));
 }

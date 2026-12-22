@@ -4,6 +4,7 @@
  * requests (from the tags list or undo history).
  */
 import { get, writable } from "svelte/store";
+import { activeRepoPath } from "./repos";
 import { commitGraph, selectedCommitOid } from "./graph";
 import { toast } from "./toasts";
 import { tr } from "../i18n";
@@ -27,6 +28,18 @@ export const undoHistoryOpen = writable(false);
 export const revealRequest = writable<{ oid: string; seq: number } | null>(null);
 
 let revealSeq = 0;
+
+// These name commits of one repository; none may stay open over another tab.
+let lastPath: string | null = null;
+activeRepoPath.subscribe((p) => {
+  if (p === lastPath) return;
+  lastPath = p;
+  commitMenu.set(null);
+  squashTarget.set(null);
+  createBranchTarget.set(null);
+  createTagTarget.set(null);
+  undoHistoryOpen.set(false);
+});
 
 /**
  * Select `oid` in the graph and scroll it into view. Returns false (and tells

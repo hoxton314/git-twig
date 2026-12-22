@@ -15,11 +15,10 @@ activeRepoPath.subscribe(() => {
 
 let gen = 0;
 
-/** Reload tags for `path` (defaults to the active repo). */
-export async function refreshTags(path?: string) {
-  const p = path ?? get(activeRepoPath);
+/** Reload the tags of `p` (shown only while it is the active repo). */
+export async function refreshTags(p: string) {
   // Not for a background tab: it would cancel the visible repo's load.
-  if (!p || p !== get(activeRepoPath)) return;
+  if (p !== get(activeRepoPath)) return;
   const my = ++gen;
   tagsLoading.set(true);
   try {

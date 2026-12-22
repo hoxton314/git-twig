@@ -15,10 +15,11 @@ import { tr } from "../../lib/i18n";
 let writeQueue: Promise<unknown> = Promise.resolve();
 
 /**
- * Run a write command (then refresh status) and surface any failure as a
+ * Run a write command in `path` (then refresh its status) and surface any failure as a
  * toast instead of swallowing it. Returns true on success.
  */
 export function runWrite(
+  path: string,
   op: () => Promise<{ success: boolean; message: string }>,
   title: string,
 ): Promise<boolean> {
@@ -34,7 +35,7 @@ export function runWrite(
     } catch (err) {
       toastError(title, err);
     }
-    await refreshStatus();
+    await refreshStatus(path);
     return ok;
   });
   writeQueue = task;

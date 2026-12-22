@@ -1,7 +1,7 @@
 /** Requests that finish out of order, or for a tab that is no longer active. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { get, writable } from "svelte/store";
-import type { DiffFile } from "../types/git";
+import type { DiffFile, RepoInfo } from "../types/git";
 
 const { ask, toast, tauri } = vi.hoisted(() => {
   const names = [
@@ -22,7 +22,7 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({ ask }));
 
 const g = await import("./graph");
 const op = await import("./operation");
-const { activeRepoPath } = await import("./repos");
+const { activeRepoPath, openRepos } = await import("./repos");
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const after = <T>(ms: number, v: T) => wait(ms).then(() => v);
@@ -64,7 +64,7 @@ describe("refreshing", () => {
     activeRepoPath.set("/a");
     tauri.getCommitGraph.mockImplementation((p: string) => after(40, graph(p)));
     tauri.getWorkingStatus.mockResolvedValueOnce({ staged: [], unstaged: [file("x")] });
-    const all = g.refreshAll();
+    const all = g.refreshAll("/a");
     tauri.getWorkingStatus.mockResolvedValue({ staged: [file("x")], unstaged: [] });
     await g.refreshStatus("/a");
     await all;
@@ -105,7 +105,7 @@ describe("operations", () => {
     activeRepoPath.set("/a");
     await wait(5);
     tauri.continueOperation.mockImplementation(() => after(20, { success: true, message: "" }));
-    const done = op.continueOperation(null);
+    const done = op.continueOperation("/a", null);
     activeRepoPath.set("/b");
     await done;
     expect(toast.mock.calls[0][0]).toBe("warning");
@@ -118,7 +118,30 @@ describe("operations", () => {
       return true;
     });
     tauri.forcePushWithLease.mockResolvedValue({ success: true, message: "" });
-    await op.forcePush();
+    await op.forcePush("/a");
     expect(tauri.forcePushWithLease.mock.calls.map((c) => c[0])).toEqual(["/a"]);
+  });
+
+  it("does not show (or act on) the previous tab's operation", async () => {
+    tauri.getOperationState.mockImplementation((p: string) =>
+      after(20, p === "/a" ? { kind: "merge", conflicts: [] } : none),
+    );
+    activeRepoPath.set("/a");
+    await wait(40);
+    expect(get(op.operationState)?.kind).toBe("merge");
+    activeRepoPath.set("/b");
+    expect(get(op.operationState)).toBeNull();
+    await wait(40);
+    expect(get(op.operationState)?.kind).toBe("none");
+  });
+
+  it("a dialog hides over another tab and goes away with its own", () => {
+    const repo = (path: string) => [path, { path } as RepoInfo] as const;
+    openRepos.set(new Map([repo("/a"), repo("/b")]));
+    op.openConflictResolver("/a", "x.txt");
+    expect(op.dialogVisible(get(op.conflictResolver), "/a")).toBe(true);
+    expect(op.dialogVisible(get(op.conflictResolver), "/b")).toBe(false);
+    openRepos.set(new Map([repo("/b")]));
+    expect(get(op.conflictResolver)).toBeNull();
   });
 });

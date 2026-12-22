@@ -40,3 +40,4 @@ aur/*/*.png
 packaging/flatpak/twig.deb
 build-dir/
 .flatpak-builder/
+e2e/artifacts/

@@ -147,6 +147,15 @@
   let upstreamFor = $state<BranchInfo | null>(null);
   let comparePair = $state<{ base: string; other: string } | null>(null);
 
+  // These dialogs name branches of one repository: close them with its tab.
+  $effect(() => {
+    void repoPath;
+    mergeDialog = null;
+    nameDialog = null;
+    upstreamFor = null;
+    comparePair = null;
+  });
+
   // Load branches when repo changes
   let lastLoadedPath: string | null = null;
   $effect(() => {
@@ -425,8 +434,11 @@
     if (result?.success) upstreamFor = null;
   }
 
-  function remoteRun(title: string, op: (p: string) => Promise<CommandResult>) {
-    runOp(title, op).then(() => loadRemotes());
+  async function remoteRun(title: string, op: (p: string) => Promise<CommandResult>) {
+    const path = repoPath;
+    if (!path) return;
+    await runOp(title, op);
+    await loadRemotes(path);
   }
 
   // ── Menus ─────────────────────────────────────────────────────────────
@@ -504,7 +516,7 @@
         action: () => remoteRun(tr("branches.fetchFailed"), (p) => tauri.fetchRemote(p, name)) },
       { label: $t("branches.pruneStale"), disabled: !info,
         action: () => remoteRun(tr("branches.pruneFailed"), (p) => tauri.pruneRemote(p, name)) },
-      { label: $t("branches.copyUrl"), disabled: !info?.fetch_url, action: () => info?.fetch_url && copyName(info.fetch_url) },
+      { label: $t("branches.copyUrl"), disabled: !info?.fetch_url, action: () => { if (info?.fetch_url) copyName(info.fetch_url); } },
       { separator: true },
       { label: $t("branches.manageRemotesMenu"), action: () => remotesDialogOpen.set(true) },
     ];

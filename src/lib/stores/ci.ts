@@ -3,7 +3,7 @@
  * statuses, Gitea commit statuses), keyed by repo + commit SHA.
  *
  * Usage from any component:
- *   const ci = ciStatusFor(sha);            // active repo, preferred remote
+ *   const ci = ciStatusFor(sha, repoPath);  // preferred remote
  *   $ci.status?.state  // "success" | "failure" | "pending" | "neutral" | "none"
  *
  * Results are cached with a TTL (shorter while CI is still running) and
@@ -13,7 +13,6 @@
  */
 import { get, readable, writable, type Readable } from "svelte/store";
 import type { CiStatus } from "../types/hosting";
-import { activeRepoPath } from "./repos";
 import * as tauri from "../tauri";
 
 export interface CiEntry {
@@ -63,7 +62,7 @@ function setEntry(k: string, entry: CacheEntry) {
 /** Fetch (or refetch when stale / forced) the CI status of `sha`. */
 export function refreshCi(
   sha: string,
-  repoPath: string | null = get(activeRepoPath),
+  repoPath: string | null,
   remote: string | null = null,
   force = false,
 ): Promise<void> {
@@ -97,7 +96,7 @@ export function refreshCi(
  */
 export function ciStatusFor(
   sha: string,
-  repoPath: string | null = get(activeRepoPath),
+  repoPath: string | null,
   remote: string | null = null,
 ): Readable<CiEntry> {
   if (!sha || !repoPath) return readable(EMPTY);

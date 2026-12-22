@@ -157,7 +157,7 @@ npm run tauri build   # release build and packages in src-tauri/target/release/b
 ```
 
 Checks run in CI on every push: `npm run check`, `npm test`, `cargo clippy --all-targets -- -D warnings`,
-`cargo test` and an end-to-end smoke test that drives the real app.
+`cargo test` and end-to-end scenarios that drive the real app.
 
 ## How it works
 

@@ -19,14 +19,17 @@
   import { tr } from "../../lib/i18n";
   import AddWorktreeDialog from "./AddWorktreeDialog.svelte";
 
-  async function withSubmodules(fn: () => void) {
-    if (!get(activeRepoPath)) return;
-    await refreshRepoTools();
+  async function withSubmodules(fn: (path: string) => void) {
+    const path = get(activeRepoPath);
+    if (!path) return;
+    await refreshRepoTools(path);
+    if (get(activeRepoPath) !== path) return;
+    // active-repo-ok: checked above
     if (get(submodules).length === 0) {
       toast("info", tr("worktrees.noSubmodules"));
       return;
     }
-    fn();
+    fn(path);
   }
 
   onMount(() => {
@@ -34,8 +37,8 @@
       onAction("worktree_add", () => {
         if (get(activeRepoPath)) addWorktreeOpen.set(true);
       }),
-      onAction("submodules_update", () => withSubmodules(() => updateSubmodules())),
-      onAction("submodules_sync", () => withSubmodules(() => syncSubmodules())),
+      onAction("submodules_update", () => withSubmodules((path) => updateSubmodules(path, null))),
+      onAction("submodules_sync", () => withSubmodules((path) => syncSubmodules(path, null))),
     ];
     return () => unsubs.forEach((u) => u());
   });

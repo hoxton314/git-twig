@@ -95,12 +95,12 @@
       {
         label: $t("commits.rebaseOnto", { branch: branch ?? "HEAD" }),
         disabled: isHead,
-        action: () => openRebaseDialog(c.oid),
+        action: () => openRebaseDialog(path, c.oid),
       },
       {
         label: $t("commits.interactiveRebase"),
         // Base is exclusive: start at the parent so this commit is included.
-        action: () => openInteractiveRebase(c.parent_oids.length > 0 ? `${c.oid}^` : null),
+        action: () => openInteractiveRebase(path, c.parent_oids.length > 0 ? `${c.oid}^` : null),
       },
       { separator: true },
       {
@@ -129,7 +129,7 @@
       },
       { separator: true },
       { label: $t("commits.searchCode"), action: () => openCodeSearch(c.oid, c.short_oid) },
-      ...bisectItems(c),
+      ...bisectItems(path, c),
       { separator: true },
       { label: $t("patches.applyFile"), action: () => applyPatchAction(path) },
       { label: $t("commits.undoHistory"), shortcut: "Ctrl+Shift+H", action: () => undoHistoryOpen.set(true) },
@@ -137,20 +137,20 @@
   }
 
   /** Bisect entries for one commit: start from it, or mark it. */
-  function bisectItems(c: CommitInfo): MenuItem[] {
+  function bisectItems(path: string, c: CommitInfo): MenuItem[] {
     const b = $bisectState;
     if ($operationState?.kind === "bisect" && b) {
       if (b.first_bad) return [];
       return [
-        { label: $t("commits.bisectMark", { term: b.term_good }), action: () => markBisect("good", c.oid) },
-        { label: $t("commits.bisectMark", { term: b.term_bad }), action: () => markBisect("bad", c.oid) },
-        { label: $t("commits.bisectSkip"), action: () => markBisect("skip", c.oid) },
+        { label: $t("commits.bisectMark", { term: b.term_good }), action: () => markBisect(path, "good", c.oid) },
+        { label: $t("commits.bisectMark", { term: b.term_bad }), action: () => markBisect(path, "bad", c.oid) },
+        { label: $t("commits.bisectSkip"), action: () => markBisect(path, "skip", c.oid) },
       ];
     }
     if ($operationState && $operationState.kind !== "none") return [];
     return [
-      { label: $t("commits.bisectStartBad"), action: () => startBisect(c.oid, null) },
-      { label: $t("commits.bisectStartGood"), action: () => startBisect(null, c.oid) },
+      { label: $t("commits.bisectStartBad"), action: () => startBisect(path, c.oid, null) },
+      { label: $t("commits.bisectStartGood"), action: () => startBisect(path, null, c.oid) },
     ];
   }
 
@@ -170,10 +170,10 @@
         { separator: true },
       );
     }
-    if (pair && $operationState?.kind === "none") {
+    if (path && pair && $operationState?.kind === "none") {
       items.push({
         label: $t("commits.bisectStartRange", { bad: pair.to.slice(0, 7), good: pair.from.slice(0, 7) }),
-        action: () => startBisect(pair.to, pair.from),
+        action: () => startBisect(path, pair.to, pair.from),
       });
     }
     if (pair) {
@@ -228,6 +228,14 @@
     const x = row ? rect.left + Math.min(240, rect.width / 3) : rect.left + rect.width / 2;
     const y = row ? rect.bottom : rect.top + rect.height / 3;
     commitMenu.set({ oid: oid as string, x, y });
+  }
+
+  /** Run `fn` with the active repo path, if any. */
+  function inRepo(fn: (path: string) => unknown) {
+    return () => {
+      const path = $activeRepoPath;
+      if (path) fn(path);
+    };
   }
 
   /** Run `fn` with the active repo path and the selected commit, if any. */
@@ -293,22 +301,19 @@
           else savePatchesAction(p, [c.oid], { defaultName: patchFileName(c.short_oid, c.summary) });
         }),
       ),
-      onAction("save_working_patch", () => {
-        if ($activeRepoPath) saveWorkingPatchAction($activeRepoPath);
-      }),
-      onAction("apply_patch", () => {
-        if ($activeRepoPath) applyPatchAction($activeRepoPath);
-      }),
-      onAction("bisect_start", withSelected((_, c) => startBisect(c.oid, null))),
-      onAction("bisect_good", () => markBisect("good")),
-      onAction("bisect_bad", () => markBisect("bad")),
-      onAction("bisect_skip", () => markBisect("skip")),
-      onAction("bisect_reset", () => {
-        if ($operationState?.kind === "bisect") abortOperation();
-      }),
-      onAction("push_all_tags", () => {
-        if ($activeRepoPath) pushTagAction($activeRepoPath);
-      }),
+      onAction("save_working_patch", inRepo(saveWorkingPatchAction)),
+      onAction("apply_patch", inRepo(applyPatchAction)),
+      onAction("bisect_start", withSelected((p, c) => startBisect(p, c.oid, null))),
+      onAction("bisect_good", inRepo((p) => markBisect(p, "good", null))),
+      onAction("bisect_bad", inRepo((p) => markBisect(p, "bad", null))),
+      onAction("bisect_skip", inRepo((p) => markBisect(p, "skip", null))),
+      onAction(
+        "bisect_reset",
+        inRepo((p) => {
+          if ($operationState?.kind === "bisect") abortOperation(p);
+        }),
+      ),
+      onAction("push_all_tags", inRepo((p) => pushTagAction(p))),
     ];
     return () => {
       window.removeEventListener("keydown", onKeydown);

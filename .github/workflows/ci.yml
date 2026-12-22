@@ -111,7 +111,7 @@ jobs:
         run: cargo test
 
   # Drives the real app (debug build) through tauri-driver + WebKitWebDriver
-  # under Xvfb. See e2e/smoke.mjs.
+  # under Xvfb. See e2e/run.mjs.
   e2e:
     runs-on: ubuntu-22.04
 
@@ -150,7 +150,7 @@ jobs:
       - name: Build app (debug, no bundle)
         run: npm run tauri build -- --debug --no-bundle
 
-      - name: E2E smoke tests
+      - name: E2E scenarios
         env:
           TWIG_E2E_ARTIFACTS: ${{ runner.temp }}/e2e-artifacts
         run: xvfb-run -a -s "-screen 0 1440x900x24" npm run test:e2e

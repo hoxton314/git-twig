@@ -7,19 +7,18 @@
     openInteractiveRebase,
     operationBusy,
     operationState,
+    dialogVisible,
   } from "../../lib/stores/operation";
-  import { activeRepo } from "../../lib/stores/repos";
+  import { activeRepo, activeRepoPath } from "../../lib/stores/repos";
   import { branches, workingStatus } from "../../lib/stores/graph";
   import { t } from "../../lib/i18n";
 
   const dialog = $derived($rebaseDialog);
   let target = $state("");
   let autostash = $state(true);
-  let wasOpen = false;
 
   $effect(() => {
-    if (dialog.open && !wasOpen) target = dialog.target;
-    wasOpen = dialog.open;
+    if (dialog) target = dialog.target;
   });
 
   const head = $derived($branches.find((b) => b.is_head && !b.is_remote) ?? null);
@@ -37,24 +36,27 @@
   const replays = $derived($t("rebase.replays").split("{branch}"));
 
   function close() {
-    rebaseDialog.set({ open: false, target: "" });
+    rebaseDialog.set(null);
   }
 
   async function submit() {
     const onto = target.trim();
-    if (!onto || $operationBusy || busyOp) return;
+    if (!dialog || !onto || $operationBusy || busyOp) return;
+    const { path } = dialog;
     close();
-    await rebaseOnto(onto, autostash);
+    await rebaseOnto(path, onto, autostash);
   }
 
   function interactive() {
+    if (!dialog) return;
+    const { path } = dialog;
     const base = target.trim();
     close();
-    openInteractiveRebase(base);
+    openInteractiveRebase(path, base);
   }
 </script>
 
-<Modal open={dialog.open} title={$t("rebase.title", { branch: headName })} onclose={close} width="480px">
+<Modal open={dialogVisible(dialog, $activeRepoPath)} title={$t("rebase.title", { branch: headName })} onclose={close} width="480px">
   <form class="body" onsubmit={(e) => { e.preventDefault(); submit(); }}>
     <label class="field">
       <span class="label">{$t("rebase.onto")}</span>

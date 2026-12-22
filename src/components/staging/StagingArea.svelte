@@ -134,7 +134,7 @@
         y={pushMenu.y}
         items={[
           { label: $t("staging.push"), action: handlePush },
-          { label: $t("staging.forcePush"), action: () => { forcePush(); }, danger: true },
+          { label: $t("staging.forcePush"), action: () => { if (repoPath) forcePush(repoPath); }, danger: true },
         ]}
         onclose={() => (pushMenu = null)}
       />
@@ -149,7 +149,7 @@
     </button>
     <button
       class="toolbar-btn icon-only"
-      onclick={() => refreshStatus()}
+      onclick={() => repoPath && refreshStatus(repoPath)}
       title={$t("common.refresh")}
     >
       <RefreshCw size={14} />

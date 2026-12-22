@@ -36,7 +36,7 @@
     void loadLocks(path);
   });
 
-  async function loadLocks(path = $activeRepoPath) {
+  async function loadLocks(path: string | null) {
     if (!path) return;
     locksError = null;
     try {
@@ -79,7 +79,8 @@
       await tauri.lfsUntrack(p, pat);
       await refreshLfsStatus(p);
       await refreshAll(p);
-      if ($lfsStatus?.patterns.some((x) => x.pattern === pat && x.source === ".gitattributes")) {
+      const left = await tauri.getLfsStatus(p);
+      if (left.patterns.some((x) => x.pattern === pat && x.source === ".gitattributes")) {
         toast("warning", tr("lfs.stillTracked", { pattern: pat }));
         return;
       }
@@ -150,7 +151,7 @@
         </p>
       {:else if !st && $lfsError}
         <p class="error">{$t("lfs.readFailed", { error: $lfsError })}</p>
-        <div><button class="btn" onclick={() => refreshLfsStatus()}>{$t("common.retry")}</button></div>
+        <div><button class="btn" onclick={() => $activeRepoPath && refreshLfsStatus($activeRepoPath)}>{$t("common.retry")}</button></div>
       {:else if !st}
         <p class="muted"><Loader2 size={13} class="spinner" /> {$t("common.loading")}</p>
       {:else}
@@ -189,7 +190,7 @@
         <section>
           <h3>
             {$t("lfs.locks")}
-            <button class="icon-btn" onclick={() => loadLocks()} disabled={!!busy} title={$t("lfs.reloadLocksTitle")} aria-label={$t("lfs.reloadLocks")}><RefreshCw size={12} /></button>
+            <button class="icon-btn" onclick={() => void loadLocks($activeRepoPath)} disabled={!!busy} title={$t("lfs.reloadLocksTitle")} aria-label={$t("lfs.reloadLocks")}><RefreshCw size={12} /></button>
           </h3>
           {#if locksError}
             <p class="error">{locksError}</p>

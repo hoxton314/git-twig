@@ -5,7 +5,7 @@
   import { commitSelection, refreshAll, selectedCommitOid } from "../../lib/stores/graph";
   import { squashTarget, undoHistoryOpen } from "../../lib/stores/commitUi";
   import { toast, toastError } from "../../lib/stores/toasts";
-  import { operationState, refreshOperation } from "../../lib/stores/operation";
+  import { readOperation, refreshOperation } from "../../lib/stores/operation";
   import { EMPTY_SELECTION } from "../../lib/graphSelection";
   import * as tauri from "../../lib/tauri";
   import { t, tr } from "../../lib/i18n";
@@ -51,15 +51,22 @@
     const path = $activeRepoPath;
     const oids = target;
     if (!path || !oids || !plan || !message.trim() || busy) return;
+    const { count } = plan;
+    /** The graph selection belongs to the active tab. */
+    const deselect = () => {
+      if ($activeRepoPath !== path) return;
+      $commitSelection = EMPTY_SELECTION;
+      $selectedCommitOid = null;
+    };
     busy = true;
     error = null;
     try {
       const res = await tauri.squashCommits(path, oids, message, autostash);
       await refreshAll(path);
       await refreshOperation(path);
-      if ($operationState?.kind === "rebase") {
+      if ((await readOperation(path))?.kind === "rebase") {
         // Stopped part-way (e.g. a newer commit conflicts): the banner owns it now.
-        $commitSelection = EMPTY_SELECTION;
+        if ($activeRepoPath === path) $commitSelection = EMPTY_SELECTION;
         toast("warning", tr("graph.squashPaused"), {
           title: tr("graph.squashTitle"),
           duration: 0,
@@ -73,9 +80,8 @@
         return;
       }
       // The squashed commits no longer exist.
-      $commitSelection = EMPTY_SELECTION;
-      $selectedCommitOid = null;
-      toast("success", tr("graph.squashed", { count: plan.count }), {
+      deselect();
+      toast("success", tr("graph.squashed", { count }), {
         action: { label: tr("commits.undoHistory"), run: () => undoHistoryOpen.set(true) },
       });
       busy = false;

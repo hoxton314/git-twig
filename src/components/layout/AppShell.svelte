@@ -240,9 +240,8 @@
     getVersion().then((v) => (appVersion = v));
 
     const unlisten = getCurrentWindow().onFocusChanged(({ payload: focused }) => {
-      if (focused && $activeRepoPath) {
-        refreshAll();
-      }
+      const path = get(activeRepoPath);
+      if (focused && path) refreshAll(path);
     });
 
     // Settings saves are debounced; don't lose a change made right before quit.
