@@ -30,22 +30,35 @@ export function baseName(path: string): string {
 }
 
 let loaded = false;
+/** The file could be read, so saving can't replace it by an empty history. */
+let loadedFromDisk = false;
 let resolveReady: () => void = () => {};
 const ready = new Promise<void>((r) => (resolveReady = r));
 let saveTimeout: ReturnType<typeof setTimeout> | null = null;
 
 function persist() {
-  if (!loaded) return;
+  if (!loaded || !loadedFromDisk) return;
   if (saveTimeout) clearTimeout(saveTimeout);
-  saveTimeout = setTimeout(() => {
-    saveTimeout = null;
-    pendingOps = [];
-    const value = get(repoHistory);
-    tauri
-      .saveRepoHistory(value)
-      .then(() => tauri.emitSync("repo-history", value))
-      .catch((e) => console.error("Failed to save repo history:", e));
-  }, 300);
+  saveTimeout = setTimeout(() => void saveNow(), 300);
+}
+
+async function saveNow() {
+  saveTimeout = null;
+  pendingOps = [];
+  const value = get(repoHistory);
+  try {
+    await tauri.saveRepoHistory(value);
+    tauri.emitSync("repo-history", value);
+  } catch (e) {
+    console.error("Failed to save repo history:", e);
+  }
+}
+
+/** Write a pending (debounced) save now, before the app quits. */
+export async function flushRepoHistory(): Promise<void> {
+  if (!saveTimeout) return;
+  clearTimeout(saveTimeout);
+  await saveNow();
 }
 
 /** Load from disk and check which paths are missing. Call once at startup. */
@@ -53,6 +66,7 @@ export async function loadRepoHistory() {
   try {
     const h = await tauri.loadRepoHistory();
     repoHistory.set({ recent: h.recent ?? [], favorites: h.favorites ?? [], groups: h.groups ?? [] });
+    loadedFromDisk = true;
   } catch (e) {
     console.error("Failed to load repo history:", e);
   }

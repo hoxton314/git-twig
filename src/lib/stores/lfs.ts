@@ -15,6 +15,8 @@ let gen = 0;
 
 export async function refreshLfsStatus(path?: string): Promise<void> {
   const p = path ?? get(activeRepoPath);
+  // Not for a background tab: it would cancel the visible repo's load.
+  if (p !== get(activeRepoPath)) return;
   const my = ++gen;
   if (!p) {
     lfsStatus.set(null);

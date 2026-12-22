@@ -56,7 +56,7 @@
   }
 
   function switchProvider(p: ProviderKind) {
-    if (p === provider || loading) return;
+    if (p === provider) return;
     provider = p;
     repos = [];
     selectedRepo = null;
@@ -79,41 +79,52 @@
   $effect(() => {
     if (isOpen) {
       untrack(() => {
-        if (repos.length === 0) loadRepos();
+        // Every time: repos or the account may have changed since.
+        loadRepos();
         detectProviders();
       });
     }
   });
 
+  /** Bumped by every (re)load, so a page of an earlier list is dropped. */
+  let listSeq = 0;
+
   async function loadRepos() {
-    if (loading) return; // guard against overlapping loads
+    const my = ++listSeq;
+    loadingMore = false;
     loading = true;
     error = "";
     try {
       const result = await listPage(1);
+      if (my !== listSeq) return;
       repos = result.repos;
       hasNextPage = result.has_next_page;
       page = 1;
     } catch (err) {
+      if (my !== listSeq) return;
+      repos = [];
+      hasNextPage = false;
       error = String(err);
     } finally {
-      loading = false;
+      if (my === listSeq) loading = false;
     }
   }
 
   async function loadMore() {
     if (loadingMore) return;
+    const my = listSeq;
     loadingMore = true;
     try {
       const nextPage = page + 1;
       const result = await listPage(nextPage);
+      if (my !== listSeq) return;
       repos = [...repos, ...result.repos];
       hasNextPage = result.has_next_page;
       page = nextPage;
     } catch (err) {
-      error = String(err);
+      if (my === listSeq) error = String(err);
     } finally {
-      loadingMore = false;
+      if (my === listSeq) loadingMore = false;
     }
   }
 

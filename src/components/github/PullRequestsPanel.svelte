@@ -14,8 +14,7 @@
   import * as tauri from "../../lib/tauri";
   import { onAction } from "../../lib/keybindings";
   import { prPanelOpen } from "../../lib/stores/pullRequests";
-  import { activeRepoPath } from "../../lib/stores/repos";
-  import { currentView } from "../../lib/stores/ui";
+  import { activeRepoPath, openSettings } from "../../lib/stores/repos";
   import { invalidateCi } from "../../lib/stores/ci";
   import { refreshAll } from "../../lib/stores/graph";
   import { toast, toastError } from "../../lib/stores/toasts";
@@ -79,8 +78,20 @@
   });
 
   let remotesSeq = 0;
+  let loadedPath: string | null = null;
   async function loadRemotes(path: string) {
     const my = ++remotesSeq;
+    if (path !== loadedPath) {
+      // Another repo's PRs must not stay clickable while this one loads.
+      loadedPath = path;
+      listSeq++;
+      remotes = [];
+      remoteName = null;
+      items = [];
+      nextCursor = null;
+      selected = null;
+      loading = false;
+    }
     loadingRemotes = true;
     error = "";
     try {
@@ -153,8 +164,12 @@
     reload();
   }
 
+  /** Bumped by Refresh, so the open PR reloads along with the list. */
+  let refreshCount = $state(0);
+
   function refresh() {
     if (repoPath) invalidateCi(repoPath);
+    refreshCount++;
     reload();
   }
 
@@ -163,9 +178,9 @@
     prPanelOpen.set(false);
   }
 
-  function openSettings() {
+  function goToSettings() {
     close();
-    currentView.set("settings");
+    openSettings();
   }
 
   async function checkout(pr: PrSummary) {
@@ -268,7 +283,7 @@
       <div class="empty column">
         <span>{$t("prs.noRemote")}</span>
         <span class="hint">{$t("prs.noRemoteHint")}</span>
-        <button class="btn" onclick={openSettings}><Settings size={13} /> {$t("prs.openSettings")}</button>
+        <button class="btn" onclick={goToSettings}><Settings size={13} /> {$t("prs.openSettings")}</button>
       </div>
     {:else}
       <div class="split">
@@ -341,7 +356,7 @@
 
         <div class="detail">
           {#if selectedPr && remote && repoPath}
-            <PullRequestView {repoPath} {remote} summary={selectedPr} />
+            <PullRequestView {repoPath} {remote} summary={selectedPr} {refreshCount} />
           {:else}
             <div class="empty">{isGitLab ? $t("prs.selectMr") : $t("prs.selectPr")}</div>
           {/if}

@@ -41,17 +41,17 @@
   });
 
   async function handlePush() {
-    if (!repoPath) return;
+    const path = repoPath;
+    if (!path) return;
     pushLoading = true;
     try {
-      const info = await tauri.getRepoInfo(repoPath);
+      const info = await tauri.getRepoInfo(path);
       const branch = info.head_name ?? "HEAD";
-      const path = repoPath;
       const result = await trackOperation(path, "push", tr("staging.pushing", { branch }), () =>
         tauri.pushBranch(path, branch, undefined, true),
       );
       if (result.success) {
-        await refreshAll();
+        await refreshAll(path);
       } else {
         await message(result.message, { title: tr("staging.pushFailed"), kind: "error" });
       }
@@ -68,10 +68,10 @@
     try {
       const path = repoPath;
       const result = await trackOperation(path, "pull", tr("staging.pulling"), () => tauri.pull(path));
-      await refreshAll();
+      await refreshAll(path);
       if (!result.success) {
         await message(result.message, { title: tr("staging.pullFailed"), kind: "error" });
-      } else if (result.message.includes("conflicts")) {
+      } else if (result.stash_conflict) {
         await message(result.message, { title: tr("staging.pullStashConflicts"), kind: "warning" });
       }
     } catch (err) {

@@ -17,6 +17,12 @@ export interface ConflictSegment {
   markers: { start: string; base: string | null; sep: string; end: string };
   /** Chosen lines once resolved, `null` while unresolved. */
   resolution: string[] | null;
+  /**
+   * More than one line looks like the `=======` separator (a heading underline
+   * in Markdown or reST, say), so where "ours" ends is a guess. Such a block
+   * has to be resolved by editing the text.
+   */
+  ambiguous: boolean;
   /** How it was resolved, for display. */
   choice: "ours" | "theirs" | "both" | "both-reversed" | "base" | null;
 }
@@ -55,6 +61,7 @@ export function parseConflicts(text: string): Segment[] {
           theirs: [],
           markers: { start: line, base: null, sep: "", end: "" },
           resolution: null,
+          ambiguous: false,
           choice: null,
         };
         raw = [line];
@@ -66,6 +73,7 @@ export function parseConflicts(text: string): Segment[] {
     }
 
     raw.push(line);
+    if (phase === "theirs" && isMarker(line, "=", true)) cur.ambiguous = true;
     if (phase === "ours" && isMarker(line, "|")) {
       phase = "base";
       cur.base = [];
@@ -111,6 +119,7 @@ export function resolveSegment(
   seg: ConflictSegment,
   choice: NonNullable<ConflictSegment["choice"]>,
 ): ConflictSegment {
+  if (seg.ambiguous) return seg;
   let resolution: string[];
   switch (choice) {
     case "ours":
@@ -130,6 +139,32 @@ export function resolveSegment(
       break;
   }
   return { ...seg, resolution, choice };
+}
+
+/**
+ * Give text edited in a `<textarea>` (which turns every line ending into LF)
+ * the line endings of `original` back: unchanged leading and trailing lines
+ * keep their own, the edited part between them gets the file's usual one.
+ */
+export function restoreEol(edited: string, original: string): string {
+  if (!original.includes("\r\n")) return edited;
+  const orig = original.split("\n");
+  const out = edited.split("\n").map((l) => l.replace(/\r$/, ""));
+  const bare = orig.map((l) => l.replace(/\r$/, ""));
+  const max = Math.min(orig.length, out.length);
+  let start = 0;
+  while (start < max && out[start] === bare[start]) start++;
+  let end = 0;
+  while (end < max - start && out[out.length - 1 - end] === bare[bare.length - 1 - end]) end++;
+  const crlf = orig.filter((l) => l.endsWith("\r")).length * 2 >= orig.length - 1;
+  return out
+    .map((line, i) => {
+      if (i < start) return orig[i];
+      const fromEnd = out.length - 1 - i;
+      if (fromEnd < end) return orig[orig.length - 1 - fromEnd];
+      return crlf && fromEnd > 0 ? `${line}\r` : line;
+    })
+    .join("\n");
 }
 
 /** Marker label after `<<<<<<< ` / `>>>>>>> `. */

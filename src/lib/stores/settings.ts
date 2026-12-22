@@ -106,6 +106,8 @@ export const settingsReady = writable(false);
 
 let saveTimeout: ReturnType<typeof setTimeout> | null = null;
 let loaded = false;
+/** Settings were read from disk, so saving them can't replace them by defaults. */
+let globalLoaded = false;
 
 /** Load settings from disk. Call once at startup. */
 export async function loadSettings() {
@@ -116,8 +118,10 @@ export async function loadSettings() {
     const s = await tauri.loadSettings();
     // Merge over defaults so fields missing from older backends/files are filled.
     globalSettings.set({ ...defaults, ...s, keybinding_overrides: s.keybinding_overrides ?? {} });
+    globalLoaded = true;
   } catch (e) {
-    console.error("Failed to load settings, using defaults:", e);
+    globalLoaded = false;
+    console.error("Failed to load settings; using defaults, changes won't be saved this session:", e);
     globalSettings.set({ ...defaults });
   }
   repoLoaded = false;
@@ -208,7 +212,7 @@ export function clearRepoOverrides(path: string) {
 
 /** Persist current settings to disk (debounced). */
 function persistSettings() {
-  if (!loaded) return;
+  if (!loaded || !globalLoaded) return;
   if (saveTimeout) clearTimeout(saveTimeout);
   saveTimeout = setTimeout(() => {
     saveTimeout = null;
@@ -230,10 +234,12 @@ export async function flushSettings(): Promise<void> {
     saveTimeout = null;
   }
   if (!loaded) return;
-  pendingGlobal = [];
-  const value = get(globalSettings);
-  await tauri.saveSettings(value);
-  tauri.emitSync("settings", value);
+  if (globalLoaded) {
+    pendingGlobal = [];
+    const value = get(globalSettings);
+    await tauri.saveSettings(value);
+    tauri.emitSync("settings", value);
+  }
   if (repoSaveTimeout) {
     clearTimeout(repoSaveTimeout);
     repoSaveTimeout = null;

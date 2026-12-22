@@ -56,6 +56,20 @@ describe("dispatch", () => {
     expect(push).toHaveBeenCalledOnce();
   });
 
+  it("repeats only navigation while the keys are held down", () => {
+    const push = vi.fn();
+    const next = vi.fn();
+    kb.onAction("push", push);
+    kb.onAction("next_tab", next);
+    kb.setOverrides({ next_tab: "Ctrl+Shift+Y" });
+    for (const repeat of [false, true, true]) {
+      press({ ...ctrlShiftP, repeat });
+      press({ key: "Y", ctrlKey: true, shiftKey: true, repeat });
+    }
+    expect(push).toHaveBeenCalledOnce();
+    expect(next).toHaveBeenCalledTimes(3);
+  });
+
   it("does not let a conflicting binding without a handler swallow the key", () => {
     kb.setOverrides({ fetch: "Ctrl+Shift+P" }); // push (no handler) shares it
     const fetch = vi.fn();

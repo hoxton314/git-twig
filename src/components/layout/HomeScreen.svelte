@@ -175,7 +175,7 @@
               class:repo-card-open={openPaths.has(repo.path)}
               disabled={missing}
               onclick={() => openOrSwitch(repo.path)}
-              title={missing ? `${repo.path} — folder not found` : repo.path}
+              title={missing ? $t("app.folderNotFound", { path: repo.path }) : repo.path}
             >
               {#if missing}
                 <AlertTriangle size={16} class="repo-icon missing-icon" aria-label={$t("home.missing")} />
@@ -225,7 +225,7 @@
               class:repo-card-open={openPaths.has(repo.path)}
               disabled={missing}
               onclick={() => openOrSwitch(repo.path)}
-              title={missing ? `${repo.path} — folder not found` : repo.path}
+              title={missing ? $t("app.folderNotFound", { path: repo.path }) : repo.path}
             >
               {#if missing}
                 <AlertTriangle size={16} class="repo-icon missing-icon" aria-label={$t("home.missing")} />

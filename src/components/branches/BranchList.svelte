@@ -210,13 +210,17 @@
    * Run a write op against the active repo, refresh, and toast the outcome.
    * `success: null` suppresses the success toast (the UI change is enough).
    */
-  async function runOp(
+  async function runOp<R extends CommandResult>(
     title: string,
-    op: (path: string) => Promise<CommandResult>,
+    op: (path: string) => Promise<R>,
     opts: { success?: string | null } = {},
-  ): Promise<CommandResult | null> {
+  ): Promise<R | null> {
     const path = repoPath;
-    if (!path || loading) return null;
+    if (!path) return null;
+    if (loading) {
+      toast("info", tr("branches.busy"), { duration: 2000 });
+      return null;
+    }
     loading = true;
     try {
       const result = await op(path);
@@ -296,7 +300,7 @@
       let result = await tauri.deleteBranch(path, branch.name, false);
       // `git branch -d` refuses to delete a branch it can't confirm is merged
       // (common when the upstream was deleted). Offer a force delete (`-D`).
-      if (!result.success && /not fully merged/i.test(result.message)) {
+      if (result.not_merged) {
         const force = await ask(
           tr("branches.notMergedConfirm", { name: branch.name }),
           { title: tr("branches.notMergedTitle"), kind: "warning" },
@@ -324,15 +328,26 @@
     if (!branch.remote_name) return;
     const remote = branch.remote_name;
     const name = branch.short_name;
+    const path = repoPath;
     // Always confirm: this changes shared state other people depend on.
     const ok = await ask(
       tr("branches.deleteRemoteConfirm", { name, remote }),
       { title: tr("branches.deleteRemoteTitle"), kind: "warning" },
     );
-    if (!ok) return;
+    // The tab may have changed (`twig <path>`) while the dialog was open.
+    if (!ok || repoPath !== path) return;
     runOp(tr("branches.deleteFailed"), (p) => tauri.deleteRemoteBranch(p, remote, name), {
       success: tr("branches.deletedRemote", { name, remote }),
     });
+  }
+
+  /**
+   * Whether the operation that just failed left conflicts to resolve. Asks the
+   * repository: git's messages are translated in non-English locales.
+   */
+  async function stoppedOnConflicts(path: string, kind: "merge" | "rebase"): Promise<boolean> {
+    const state = await tauri.getOperationState(path).catch(() => null);
+    return state?.kind === kind && state.conflicts.length > 0;
   }
 
   /** Rebase `branch` (current branch when omitted) onto `onto`. */
@@ -352,7 +367,7 @@
       await refreshAll(path);
       if (result.success) {
         toast("success", tr("branches.rebased", { subject, onto }));
-      } else if (/conflict|could not apply|resolve all conflicts/i.test(result.message)) {
+      } else if (await stoppedOnConflicts(path, "rebase")) {
         // The operation banner (conflicts/) offers resolve, continue and abort.
         toast("warning", tr("branches.rebaseConflicts"), {
           title: tr("branches.rebaseConflictsTitle"),
@@ -372,14 +387,9 @@
       runOp(tr("branches.fastForwardFailed"), (p) => tauri.fastForwardBranch(p, b.name));
       return;
     }
-    const up = allRemote.find((r) => r.name === b.upstream);
-    const result = await runOp(
-      tr("branches.pullFailed"),
-      (p) => (up?.remote_name ? tauri.pull(p, up.remote_name, up.short_name) : tauri.pull(p)),
-      { success: null },
-    );
+    const result = await runOp(tr("branches.pullFailed"), (p) => tauri.pull(p), { success: null });
     if (result?.success) {
-      if (result.message.includes("conflicts")) toast("warning", result.message, { title: tr("branches.pullStashConflicts") });
+      if (result.stash_conflict) toast("warning", result.message, { title: tr("branches.pullStashConflicts") });
       else toast("success", tr("branches.pulled", { name: b.name }));
     }
   }
@@ -627,8 +637,13 @@
       // Refresh first so the UI reflects any conflict markers, then report.
       await refreshAll(path);
 
-      if (!result.success) toast("error", result.message, { title: tr("branches.mergeFailed") });
-      else toast("success", tr("branches.merged", { source, target }));
+      if (result.success) {
+        toast("success", tr("branches.merged", { source, target }));
+      } else if (await stoppedOnConflicts(path, "merge")) {
+        toast("warning", tr("branches.mergeConflicts"), { title: tr("branches.mergeConflictsTitle") });
+      } else {
+        toast("error", result.message, { title: tr("branches.mergeFailed") });
+      }
     } catch (err) {
       mergeDialog = null;
       toastError(tr("branches.mergeFailed"), err);

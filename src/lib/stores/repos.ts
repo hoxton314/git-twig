@@ -64,6 +64,26 @@ export function removeRepo(path: string) {
   });
 }
 
+/**
+ * The repo that was active when Settings was opened. Settings has no active
+ * repo (its tab isn't shown, and repo shortcuts must not act on it), but its
+ * "This repository" page and Back button refer to this one.
+ */
+export const settingsRepoPath = writable<string | null>(null);
+
+export function openSettings() {
+  if (get(currentView) !== "settings") settingsRepoPath.set(get(activeRepoPath));
+  currentView.set("settings");
+  activeRepoPath.set(null);
+}
+
+/** Leave Settings for the repo it was opened from (if its tab is still open). */
+export function closeSettings() {
+  const path = get(settingsRepoPath);
+  if (path && get(openRepos).has(path)) activeRepoPath.set(path);
+  currentView.set("repos");
+}
+
 /** Update the info for an already-open repo (e.g. after checkout). */
 export function updateRepo(info: RepoInfo) {
   openRepos.update((m) => {
@@ -80,19 +100,29 @@ let sessionReady = false;
 function persistSession() {
   if (!sessionReady) return;
   if (saveTimeout) clearTimeout(saveTimeout);
-  saveTimeout = setTimeout(() => {
-    const repos = get(openRepos);
-    const active = get(activeRepoPath);
-    tauri.saveSession(
-      [...repos.keys()],
-      active,
+  saveTimeout = setTimeout(() => void saveSessionNow(), 300);
+}
+
+async function saveSessionNow() {
+  saveTimeout = null;
+  try {
+    await tauri.saveSession(
+      [...get(openRepos).keys()],
+      get(activeRepoPath) ?? get(settingsRepoPath),
       get(sidebarWidth),
       get(stagingWidth),
       get(diffPanelRatio),
-    ).catch((e) => {
-      console.error("Failed to save session:", e);
-    });
-  }, 300);
+    );
+  } catch (e) {
+    console.error("Failed to save session:", e);
+  }
+}
+
+/** Write a pending (debounced) save now, before the app quits. */
+export async function flushSession(): Promise<void> {
+  if (!saveTimeout) return;
+  clearTimeout(saveTimeout);
+  await saveSessionNow();
 }
 
 /** The window is closing: drop a pending save and save nothing more. */

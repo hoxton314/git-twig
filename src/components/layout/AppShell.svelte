@@ -17,7 +17,7 @@
   import RepoToolsHost from "../worktrees/RepoToolsHost.svelte";
   import StatusBar from "./StatusBar.svelte";
   import CommandPalette from "./CommandPalette.svelte";
-  import { activeRepo, restoreSession, activeRepoPath, openRepos, removeRepo, addRepo, moveRepo } from "../../lib/stores/repos";
+  import { activeRepo, restoreSession, activeRepoPath, openRepos, removeRepo, addRepo, moveRepo, openSettings } from "../../lib/stores/repos";
   import { selectedCommitOid, selectedWorkingFile, refreshAll } from "../../lib/stores/graph";
   import { diffPanelRatio, sidebarWidth, sidebarOpen, stagingWidth, currentView } from "../../lib/stores/ui";
   import { loadSettings, settings, flushSettings, applyRemoteSettings } from "../../lib/stores/settings";
@@ -27,8 +27,8 @@
   import { installKeybindings, onAction } from "../../lib/keybindings";
   import { togglePalette } from "../../lib/palette";
   import { installBuiltinPaletteProviders } from "../../lib/paletteProviders";
-  import { loadRepoHistory, toggleFavoriteRepo, isFavoriteRepo, applyRemoteHistory } from "../../lib/stores/repoHistory";
-  import { trackOperation } from "../../lib/stores/operations";
+  import { loadRepoHistory, toggleFavoriteRepo, isFavoriteRepo, applyRemoteHistory, flushRepoHistory } from "../../lib/stores/repoHistory";
+  import { trackOperation, operations } from "../../lib/stores/operations";
   import { toast, toastError } from "../../lib/stores/toasts";
   import { updater, checkForUpdates, ensureUpdaterSupport } from "../../lib/stores/updater";
   import {
@@ -62,6 +62,13 @@
     const keys = [...get(openRepos).keys()];
     const idx = keys.indexOf(path);
     if (idx !== -1) moveRepo(path, idx + delta);
+  }
+
+  /** A fetch, pull or push the user started is still running in `path`. */
+  function networkBusy(path: string): boolean {
+    return get(operations).some(
+      (op) => op.repoPath === path && !op.background && ["fetch", "pull", "push"].includes(op.kind),
+    );
   }
 
   async function manualUpdateCheck() {
@@ -139,16 +146,13 @@
         $activeRepoPath = null;
         $currentView = "repos";
       }),
-      onAction("go_settings", () => {
-        $currentView = "settings";
-        $activeRepoPath = null;
-      }),
+      onAction("go_settings", openSettings),
       onAction("toggle_sidebar", () => {
         $sidebarOpen = !get(sidebarOpen);
       }),
       onAction("fetch", async () => {
         const path = get(activeRepoPath);
-        if (!path) return;
+        if (!path || networkBusy(path)) return;
         try {
           const result = await trackOperation(path, "fetch", tr("app.fetching"), () => tauri.fetchAll(path));
           refreshAll(path);
@@ -160,12 +164,12 @@
       }),
       onAction("pull", async () => {
         const path = get(activeRepoPath);
-        if (!path) return;
+        if (!path || networkBusy(path)) return;
         try {
           const result = await trackOperation(path, "pull", tr("app.pulling"), () => tauri.pull(path));
           refreshAll(path);
           if (!result.success) toastError(tr("app.pullFailed"), result.message);
-          else if (result.message.includes("conflicts")) {
+          else if (result.stash_conflict) {
             toast("warning", result.message, { title: tr("app.pullStashConflicts"), duration: 0 });
           }
         } catch (err) {
@@ -174,7 +178,7 @@
       }),
       onAction("push", async () => {
         const path = get(activeRepoPath);
-        if (!path) return;
+        if (!path || networkBusy(path)) return;
         try {
           const info = await tauri.getRepoInfo(path);
           const branch = info.head_name ?? "HEAD";
@@ -249,6 +253,7 @@
     });
     const unlistenClose = getCurrentWindow().onCloseRequested(async () => {
       await flushSettings().catch(() => {});
+      await flushRepoHistory();
       await onWindowClosing();
     });
 

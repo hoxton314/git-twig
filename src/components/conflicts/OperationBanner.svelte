@@ -31,6 +31,8 @@
   import { toast, toastError } from "../../lib/stores/toasts";
   import * as tauri from "../../lib/tauri";
   import type { ConflictFile } from "../../lib/types/git";
+  import { ask } from "@tauri-apps/plugin-dialog";
+  import { parseConflicts } from "../../lib/conflictMarkers";
   import { t, tr, type MessageKey } from "../../lib/i18n";
 
   const st = $derived($operationState);
@@ -116,8 +118,39 @@
     }
   }
 
-  function takeSide(files: string[], side: "ours" | "theirs") {
+  /** Files among `files` that no longer have markers: resolved by hand, but not staged. */
+  async function handResolved(path: string, files: string[]): Promise<string[]> {
+    const candidates = conflicts.filter(
+      (c) => files.includes(c.path) && (c.kind === "both_modified" || c.kind === "both_added"),
+    );
+    const done = await Promise.all(
+      candidates.map(async ({ path: file }) => {
+        const v = await tauri.getConflictVersions(path, file).catch(() => null);
+        // `merged` is null for a file that can't be shown as text.
+        return !!v && v.merged !== null && !parseConflicts(v.merged).some((s) => s.kind === "conflict");
+      }),
+    );
+    return candidates.filter((_, i) => done[i]).map((c) => c.path);
+  }
+
+  async function takeSide(files: string[], side: "ours" | "theirs") {
+    const path = $activeRepoPath;
+    if (!path || fileBusy) return;
     const label = tr(side === "ours" ? "conflicts.takeOurs" : "conflicts.takeTheirs");
+    if ($settings.confirm_destructive_ops) {
+      const edited = await handResolved(path, files);
+      if (edited.length > 0) {
+        const ok = await ask(
+          tr("conflicts.overwriteResolved", {
+            count: edited.length,
+            files: edited.slice(0, 5).join("\n") + (edited.length > 5 ? "\n…" : ""),
+          }),
+          { title: label, kind: "warning" },
+        );
+        if (!ok) return;
+      }
+      if ($activeRepoPath !== path) return;
+    }
     return fileOp(files.length === 1 ? files[0] : "*", label, (p) =>
       tauri.resolveTakeSide(p, files, side),
     );

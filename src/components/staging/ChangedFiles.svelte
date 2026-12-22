@@ -70,16 +70,21 @@
     // Clear commit selection so the diff viewer shows the working file diff.
     $selectedCommitOid = null;
     $selectedWorkingFile = { path: file.path, area };
+    const current = () =>
+      req === selectRequest &&
+      repoPath === path &&
+      $selectedWorkingFile?.path === file.path &&
+      $selectedWorkingFile.area === area;
     try {
       const diff =
         area === "staged"
           ? await tauri.getStagedDiff(path, file.path)
           : await tauri.getUnstagedDiff(path, file.path);
-      // Drop the result if the user clicked another file meanwhile.
-      if (req !== selectRequest) return;
+      // Drop the result if something else was selected meanwhile.
+      if (!current()) return;
       $workingFileDiff = diff;
     } catch (err) {
-      if (req !== selectRequest) return;
+      if (!current()) return;
       console.error("Failed to load file diff:", err);
       $workingFileDiff = [];
     }

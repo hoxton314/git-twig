@@ -45,6 +45,7 @@
     saveWorkingPatchAction,
   } from "../../lib/patchActions";
   import { openRebaseDialog, openInteractiveRebase } from "../../lib/stores/operation";
+  import { searchResult } from "../../lib/stores/graphSearch";
   import type { CommitInfo } from "../../lib/types/git";
   import { t, tr } from "../../lib/i18n";
 
@@ -53,10 +54,21 @@
 
   function findCommit(oid: string | null): CommitInfo | null {
     if (!oid || oid === "__wip__") return null;
-    return $commitGraph?.entries.find((e) => e.commit.oid === oid)?.commit ?? null;
+    return (
+      $commitGraph?.entries.find((e) => e.commit.oid === oid)?.commit ??
+      // Search results can lie beyond the loaded pages.
+      $searchResult?.matches.find((m) => m.commit.oid === oid)?.commit ??
+      null
+    );
   }
 
   const menuCommit = $derived(menu ? findCommit(menu.oid) : null);
+
+  // A commit that can't be found has no menu; forget it, or the menu would
+  // pop up once a later page brings that commit in.
+  $effect(() => {
+    if (menu && !menuCommit) commitMenu.set(null);
+  });
 
   function fullMessage(c: CommitInfo): string {
     return c.body.trim() ? `${c.summary}\n\n${c.body.trim()}` : c.summary;

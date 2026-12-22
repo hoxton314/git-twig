@@ -11,6 +11,7 @@ import { openRepos } from "./stores/repos";
 import { globalSettings } from "./stores/settings";
 import { ciCache, ciKey, refreshCi } from "./stores/ci";
 import { announce } from "./notify";
+import { tr } from "./i18n";
 import type { CiState, CiStatus } from "./types/hosting";
 
 export type CiNotifyMode = "off" | "failures" | "all";
@@ -104,12 +105,14 @@ function onCache(entries: Map<string, { status: CiStatus | null }>) {
     if (!what || !status) continue;
     const url = runUrl(status);
     const sha = w.sha.slice(0, 7);
+    const where = tr("ci.commitOn", { branch: w.branch, sha });
+    const failed = status.checks.filter((c) => c.state === "failure").map((c) => c.name).slice(0, 3).join(", ");
     void announce(
-      what === "success" ? `CI passed: ${w.name}` : `CI failed: ${w.name}`,
-      `${w.branch} at ${sha}${what === "failure" ? ` — ${status.checks.filter((c) => c.state === "failure").map((c) => c.name).slice(0, 3).join(", ") || "a check failed"}` : ""}`,
+      tr(what === "success" ? "ci.passed" : "ci.failed", { name: w.name }),
+      what === "failure" ? `${where} — ${failed || tr("ci.aCheckFailed")}` : where,
       {
         kind: what === "success" ? "success" : "warning",
-        action: url ? { label: "Open run", run: () => void openUrl(url).catch(() => {}) } : undefined,
+        action: url ? { label: tr("ci.openRun"), run: () => void openUrl(url).catch(() => {}) } : undefined,
       },
     );
   }

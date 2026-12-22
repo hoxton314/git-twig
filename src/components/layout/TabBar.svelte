@@ -13,7 +13,7 @@
     highlightRuns,
     type RepoMenuRow,
   } from "../../lib/repoMenu";
-  import { openRepos, activeRepoPath, removeRepo, addRepo, moveRepo } from "../../lib/stores/repos";
+  import { openRepos, activeRepoPath, removeRepo, addRepo, moveRepo, openSettings } from "../../lib/stores/repos";
   import { currentView } from "../../lib/stores/ui";
   import { shortcutLabels, withShortcut } from "../../lib/keybindings";
   import { repoHistory, favoritePaths, missingRepoPaths, toggleFavoriteRepo, baseName, repoGroups } from "../../lib/stores/repoHistory";
@@ -219,10 +219,6 @@
     $currentView = "repos";
   }
 
-  function handleOpenSettings() {
-    $currentView = "settings";
-    $activeRepoPath = null;
-  }
 
   // ── Drag to reorder ────────────────────────────────────────────────
   // Pointer-based (not HTML5 DnD, which the native file-drop handler can
@@ -414,7 +410,7 @@
   <button
     class="settings-btn"
     class:active={view === "settings"}
-    onclick={handleOpenSettings}
+    onclick={openSettings}
     title={withShortcut($t("tabs.settings"), keys["go_settings"])}
     aria-label={$t("tabs.settings")}
   >

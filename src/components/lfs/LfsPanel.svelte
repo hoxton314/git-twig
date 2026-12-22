@@ -30,6 +30,8 @@
     if (!open) return;
     const path = $activeRepoPath;
     if (!path) return;
+    // Another repo's locks: unlocking one of those here would hit the wrong repo.
+    locks = null;
     void refreshLfsStatus(path);
     void loadLocks(path);
   });

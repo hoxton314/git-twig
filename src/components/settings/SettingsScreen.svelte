@@ -8,7 +8,7 @@
   import GitHubSettings from "./GitHubSettings.svelte";
   import AboutSettings from "./AboutSettings.svelte";
   import RepoSettings from "./RepoSettings.svelte";
-  import { currentView } from "../../lib/stores/ui";
+  import { closeSettings } from "../../lib/stores/repos";
   import { t, type MessageKey } from "../../lib/i18n";
 
   type Section = "general" | "repo" | "appearance" | "editor" | "git" | "github" | "keybindings" | "about";
@@ -26,14 +26,11 @@
 
   let activeSection = $state<Section>("general");
 
-  function goBack() {
-    $currentView = "repos";
-  }
 </script>
 
 <div class="settings-screen">
   <nav class="settings-nav" aria-label={$t("settings.sectionsLabel")}>
-    <button class="back-btn" onclick={goBack}>
+    <button class="back-btn" onclick={closeSettings}>
       <ArrowLeft size={16} />
       <span>{$t("settings.back")}</span>
     </button>
