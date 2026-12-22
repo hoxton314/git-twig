@@ -17,6 +17,12 @@
 </p>
 
 <p align="center">
+  <a href="https://hoxton314.github.io/git-twig/"><b>Website</b></a> ·
+  <a href="https://github.com/hoxton314/git-twig/releases/latest"><b>Download</b></a> ·
+  <a href="https://github.com/hoxton314/git-twig/issues"><b>Issues</b></a>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/01-main.png" alt="Twig: commit graph, staging with hunk-level actions and a syntax-highlighted diff">
 </p>
 
