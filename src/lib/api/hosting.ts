@@ -13,11 +13,13 @@ import type {
   DeviceFlowStart,
   HostedRemote,
   HostingInfo,
+  PrConversation,
   PrDetail,
   PrFile,
   PrFilter,
   PrPage,
   ProviderKind,
+  ReviewSubmission,
 } from "../types/hosting";
 
 // ── Hosting integrations (PRs, CI, OAuth device flow, GitLab/Gitea) ──
@@ -47,6 +49,46 @@ export function hostingGetPr(path: string, remoteName: string | null, number: nu
 
 export function hostingPrFiles(path: string, remoteName: string | null, number: number): Promise<PrFile[]> {
   return invoke<PrFile[]>("hosting_pr_files", { path, remoteName, number });
+}
+
+/** Comments, review threads and reviews of a PR. */
+export function hostingPrConversation(path: string, remoteName: string | null, number: number): Promise<PrConversation> {
+  return invoke<PrConversation>("hosting_pr_conversation", { path, remoteName, number });
+}
+
+/** Comment on the PR as a whole. */
+export function hostingAddPrComment(path: string, remoteName: string | null, number: number, body: string): Promise<void> {
+  return invoke<void>("hosting_add_pr_comment", { path, remoteName, number, body });
+}
+
+export function hostingReplyPrThread(
+  path: string,
+  remoteName: string | null,
+  number: number,
+  threadId: string,
+  body: string,
+): Promise<void> {
+  return invoke<void>("hosting_reply_pr_thread", { path, remoteName, number, threadId, body });
+}
+
+export function hostingResolvePrThread(
+  path: string,
+  remoteName: string | null,
+  number: number,
+  threadId: string,
+  resolved: boolean,
+): Promise<void> {
+  return invoke<void>("hosting_resolve_pr_thread", { path, remoteName, number, threadId, resolved });
+}
+
+/** Submit a review. Resolves to a note when part of it had no effect. */
+export function hostingSubmitPrReview(
+  path: string,
+  remoteName: string | null,
+  number: number,
+  review: ReviewSubmission,
+): Promise<string | null> {
+  return invoke<string | null>("hosting_submit_pr_review", { path, remoteName, number, review });
 }
 
 /** Fetch the PR head and check it out as local branch `pr/<number>`. */

@@ -474,9 +474,19 @@ and every action is also in the command palette.
   and by title, author, branch or number.
 - List shows state, draft, review status (approved / changes requested / review required),
   comment count, CI badge.
-- Detail view: author, head → base, opened/updated times, merge state, tabs for **Description**
-  (safely rendered Markdown), **Files** (per-file diffs) and **Checks** (with links to details).
+- Detail view: author, head → base, opened/updated times, merge state, tabs for **Conversation**
+  (description, comments, reviews and threads; safely rendered Markdown), **Files** (per-file diffs)
+  and **Checks** (with links to details).
 - **Checkout locally** as `pr/<number>`; open in browser; copy URL, branch name or reference.
+
+### Reviewing
+- Comment on a pull request; reply to, resolve and reopen threads, in the conversation or under the
+  line of the diff they belong to. Outdated threads show the code they were written on.
+- **Comment on any line** of the diff by clicking its number: right away, or collected in a review.
+- **Submit a review**: comment, approve or request changes, with a summary and all line comments.
+- An unsubmitted review is kept on this computer. After new commits its comments follow their
+  lines; the ones whose line is gone can be moved to the summary.
+- Works on GitHub, GitLab and Gitea/Forgejo, as far as their APIs go (Forgejo can't resolve threads).
 
 ### Create pull request
 - Target repository, head repository (**including from forks** on GitHub), base branch, title and

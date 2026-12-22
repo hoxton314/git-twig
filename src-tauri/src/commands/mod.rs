@@ -40,5 +40,6 @@ pub mod worktrees;
 pub mod app_shell;
 // Hosting integrations (PRs, CI, OAuth, GitLab/Gitea)
 pub mod hosting;
+pub mod reviews;
 // Diff viewer: partial (hunk/line) staging
 pub mod hunks;

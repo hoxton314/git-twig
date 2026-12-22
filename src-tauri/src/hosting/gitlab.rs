@@ -10,7 +10,7 @@ use super::types::{rollup, CiCheck, CiStatus, PrDetail, PrFile, PrLabel, PrPage,
 use crate::error::TwigError;
 use crate::github::{GitHubOwner, GitHubPullRequest, GitHubRepo, GitHubUser, RepoListPage};
 
-const NAME: &str = "GitLab";
+pub(super) const NAME: &str = "GitLab";
 
 pub struct GitLab<'a> {
     pub client: &'a Client,
@@ -19,16 +19,16 @@ pub struct GitLab<'a> {
     pub token: &'a str,
 }
 
-fn s(v: &Value, ptr: &str) -> String {
+pub(super) fn s(v: &Value, ptr: &str) -> String {
     v.pointer(ptr).and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
-fn opt_s(v: &Value, ptr: &str) -> Option<String> {
+pub(super) fn opt_s(v: &Value, ptr: &str) -> Option<String> {
     v.pointer(ptr).and_then(Value::as_str).map(String::from).filter(|x| !x.is_empty())
 }
 
 /// GitLab paginates with `x-next-page` (empty on the last page).
-fn next_page(headers: &reqwest::header::HeaderMap) -> Option<String> {
+pub(super) fn next_page(headers: &reqwest::header::HeaderMap) -> Option<String> {
     headers
         .get("x-next-page")
         .and_then(|v| v.to_str().ok())
@@ -38,15 +38,15 @@ fn next_page(headers: &reqwest::header::HeaderMap) -> Option<String> {
 }
 
 impl GitLab<'_> {
-    fn api(&self, path: &str) -> String {
+    pub(super) fn api(&self, path: &str) -> String {
         format!("{}/api/v4{path}", self.base)
     }
 
-    fn auth(&self, b: RequestBuilder) -> RequestBuilder {
+    pub(super) fn auth(&self, b: RequestBuilder) -> RequestBuilder {
         b.header("PRIVATE-TOKEN", self.token)
     }
 
-    async fn get(&self, path: &str) -> Result<reqwest::Response, TwigError> {
+    pub(super) async fn get(&self, path: &str) -> Result<reqwest::Response, TwigError> {
         let resp = self.auth(self.client.get(self.api(path))).send().await?;
         check(NAME, resp).await
     }

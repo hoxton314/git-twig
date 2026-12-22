@@ -107,14 +107,14 @@ async fn resolve_remote(
 }
 
 /// Everything needed to call the provider API for one remote.
-struct Ctx {
-    cfg: HostingConfig,
-    remote: HostedRemote,
-    token: String,
-    client: reqwest::Client,
+pub(super) struct Ctx {
+    pub cfg: HostingConfig,
+    pub remote: HostedRemote,
+    pub token: String,
+    pub client: reqwest::Client,
 }
 
-async fn ctx(
+pub(super) async fn ctx(
     app: &tauri::AppHandle,
     state: &State<'_, AppState>,
     path: &str,
@@ -132,7 +132,7 @@ async fn ctx(
 }
 
 impl Ctx {
-    fn gitlab(&self) -> Result<GitLab<'_>, TwigError> {
+    pub fn gitlab(&self) -> Result<GitLab<'_>, TwigError> {
         Ok(GitLab {
             client: &self.client,
             base: self.cfg.gitlab_base.as_deref().ok_or_else(|| TwigError::Hosting("GitLab URL not set".into()))?,
@@ -140,7 +140,7 @@ impl Ctx {
         })
     }
 
-    fn gitea(&self) -> Result<Gitea<'_>, TwigError> {
+    pub fn gitea(&self) -> Result<Gitea<'_>, TwigError> {
         Ok(Gitea {
             client: &self.client,
             base: self.cfg.gitea_base.as_deref().ok_or_else(|| TwigError::Hosting("Gitea URL not set".into()))?,

@@ -11,7 +11,7 @@ use super::types::{rollup, CiCheck, CiStatus, PrDetail, PrFile, PrPage};
 use crate::error::TwigError;
 use crate::github::{GitHubOwner, GitHubPullRequest, GitHubRepo, GitHubUser, RepoListPage};
 
-const NAME: &str = "Gitea";
+pub(super) const NAME: &str = "Gitea";
 
 pub struct Gitea<'a> {
     pub client: &'a Client,
@@ -20,30 +20,30 @@ pub struct Gitea<'a> {
     pub token: &'a str,
 }
 
-fn s(v: &Value, ptr: &str) -> String {
+pub(super) fn s(v: &Value, ptr: &str) -> String {
     v.pointer(ptr).and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
-fn opt_s(v: &Value, ptr: &str) -> Option<String> {
+pub(super) fn opt_s(v: &Value, ptr: &str) -> Option<String> {
     v.pointer(ptr).and_then(Value::as_str).map(String::from).filter(|x| !x.is_empty())
 }
 
 impl Gitea<'_> {
-    fn api(&self, path: &str) -> String {
+    pub(super) fn api(&self, path: &str) -> String {
         format!("{}/api/v1{path}", self.base)
     }
 
-    fn auth(&self, b: RequestBuilder) -> RequestBuilder {
+    pub(super) fn auth(&self, b: RequestBuilder) -> RequestBuilder {
         b.header("Authorization", format!("token {}", self.token))
             .header("Accept", "application/json")
     }
 
-    async fn get(&self, path: &str) -> Result<reqwest::Response, TwigError> {
+    pub(super) async fn get(&self, path: &str) -> Result<reqwest::Response, TwigError> {
         let resp = self.auth(self.client.get(self.api(path))).send().await?;
         check(NAME, resp).await
     }
 
-    fn repo_path(owner: &str, repo: &str) -> String {
+    pub(super) fn repo_path(owner: &str, repo: &str) -> String {
         format!("/repos/{}/{}", encode_segment(owner), encode_segment(repo))
     }
 
