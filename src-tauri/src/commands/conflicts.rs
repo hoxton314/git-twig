@@ -163,19 +163,7 @@ pub async fn open_merge_tool(
     Ok(merge_output(out))
 }
 
-/// Many sequencer commands print their useful message on stdout even on
-/// failure (e.g. "CONFLICT (content): ..."), so include both streams.
+/// Sequencer output as a command result (both streams on failure).
 pub(crate) fn merge_output(out: crate::git::writer::GitOutput) -> CommandResult {
-    if out.success {
-        return CommandResult { success: true, message: out.stdout };
-    }
-    let mut msg = out.stderr.trim().to_string();
-    let stdout = out.stdout.trim();
-    if !stdout.is_empty() {
-        if !msg.is_empty() {
-            msg.push('\n');
-        }
-        msg.push_str(stdout);
-    }
-    CommandResult { success: false, message: msg }
+    out.into()
 }

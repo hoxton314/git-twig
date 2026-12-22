@@ -4,6 +4,7 @@ import type {
   BranchComparison,
   BranchInfo,
   CommandResult,
+  DeleteBranchResult,
   RemoteInfo,
 } from "../types/git";
 
@@ -51,8 +52,8 @@ export function deleteBranch(
   path: string,
   branchName: string,
   force: boolean = false
-): Promise<CommandResult> {
-  return invoke<CommandResult>("delete_branch", { path, branchName, force });
+): Promise<DeleteBranchResult> {
+  return invoke<DeleteBranchResult>("delete_branch", { path, branchName, force });
 }
 
 export function deleteRemoteBranch(
@@ -67,6 +68,7 @@ export function deleteRemoteBranch(
   });
 }
 
+/** Without `remote`, pushes to the remote git would use for the branch. */
 export function pushBranch(
   path: string,
   branchName: string,

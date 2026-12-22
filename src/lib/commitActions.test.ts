@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const tauri = vi.hoisted(() => ({ cherryPickCommits: vi.fn(), cherryPickCommit: vi.fn() }));
+const tauri = vi.hoisted(() => ({ cherryPickCommits: vi.fn(), cherryPickCommit: vi.fn(), resetToCommit: vi.fn() }));
 const toasts = vi.hoisted(() => ({ toast: vi.fn(), toastError: vi.fn() }));
 vi.mock("./tauri", () => tauri);
 vi.mock("./stores/toasts", () => toasts);
@@ -17,6 +17,7 @@ const result = (over: object) => ({
   previous_head: "base",
   previous_branch: "main",
   stash_oid: null,
+  new_head: { oid: "picked", branch: "main" },
   picked: 0,
   skipped: [],
   empty: false,
@@ -70,5 +71,13 @@ describe("cherryPickRangeAction", () => {
     await cherryPickRangeAction("/r", ["a"]);
     expect(tauri.cherryPickCommit).toHaveBeenCalledWith("/r", "a");
     expect(tauri.cherryPickCommits).not.toHaveBeenCalled();
+  });
+
+  it("undoes only while HEAD is where the cherry-pick left it", async () => {
+    tauri.cherryPickCommit.mockResolvedValue(result({}));
+    tauri.resetToCommit.mockResolvedValue(result({}));
+    await cherryPickRangeAction("/r", ["a"]);
+    await toasts.toast.mock.calls[0][2].action.run();
+    expect(tauri.resetToCommit).toHaveBeenCalledWith("/r", "base", expect.any(String), { oid: "picked", branch: "main" });
   });
 });

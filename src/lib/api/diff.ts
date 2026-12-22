@@ -14,6 +14,7 @@ import type {
   IgnoreResult,
   SelectedLine,
   WorkingStatus,
+  PullResult,
 } from "../types/git";
 
 // ── Diffs ─────────────────────────────────────────────────────────────
@@ -126,12 +127,13 @@ export function createCommit(
   return invoke<CommandResult>("create_commit", { path, message });
 }
 
+/** Without `remote`, pulls from the current branch's upstream. */
 export function pull(
   path: string,
   remote?: string,
   branch?: string
-): Promise<CommandResult> {
-  return invoke<CommandResult>("pull", {
+): Promise<PullResult> {
+  return invoke<PullResult>("pull", {
     path,
     remote: remote ?? null,
     branch: branch ?? null,

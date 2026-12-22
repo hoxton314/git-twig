@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   CommandResult,
   SubmoduleInfo,
+  RemoveWorktreeResult,
   WorktreeInfo,
 } from "../types/git";
 
@@ -49,8 +50,8 @@ export function worktreeRemove(
   path: string,
   worktreePath: string,
   force: boolean = false,
-): Promise<CommandResult> {
-  return invoke<CommandResult>("worktree_remove", { path, worktreePath, force });
+): Promise<RemoveWorktreeResult> {
+  return invoke<RemoveWorktreeResult>("worktree_remove", { path, worktreePath, force });
 }
 
 export function worktreePrune(path: string): Promise<CommandResult> {

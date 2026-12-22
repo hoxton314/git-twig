@@ -18,11 +18,7 @@ fn result(out: GitOutput, ok_message: String) -> CommandResult {
     if out.success {
         CommandResult { success: true, message: ok_message }
     } else {
-        let err = out.stderr.trim();
-        CommandResult {
-            success: false,
-            message: if err.is_empty() { out.stdout.trim().to_string() } else { err.to_string() },
-        }
+        out.into()
     }
 }
 

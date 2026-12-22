@@ -4,6 +4,7 @@ use tauri::State;
 
 use crate::error::TwigError;
 use crate::git::worktrees::{self, WorktreeInfo};
+use crate::git::writer::has_uncommitted_changes;
 use crate::state::AppState;
 
 use super::staging::CommandResult;
@@ -35,15 +36,28 @@ pub async fn worktree_add(
     .into())
 }
 
+/// Result of [`worktree_remove`].
+#[derive(Debug, serde::Serialize)]
+pub struct RemoveWorktreeResult {
+    #[serde(flatten)]
+    pub result: CommandResult,
+    /// Refused because the worktree has changes; `force` discards them.
+    pub has_changes: bool,
+}
+
 #[tauri::command]
 pub async fn worktree_remove(
     state: State<'_, AppState>,
     path: String,
     worktree_path: String,
     force: bool,
-) -> Result<CommandResult, TwigError> {
+) -> Result<RemoveWorktreeResult, TwigError> {
     let repo_path = state.repo_path(&path)?;
-    Ok(worktrees::worktree_remove(&repo_path, &worktree_path, force).await?.into())
+    let out = worktrees::worktree_remove(&repo_path, &worktree_path, force).await?;
+    let has_changes = !out.success
+        && !force
+        && has_uncommitted_changes(std::path::Path::new(&worktree_path)).await.unwrap_or(false);
+    Ok(RemoveWorktreeResult { result: out.into(), has_changes })
 }
 
 #[tauri::command]

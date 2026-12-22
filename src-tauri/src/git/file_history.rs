@@ -266,8 +266,9 @@ pub struct BlameHunk {
     pub orig_start_line: usize,
     /// True when blame stopped at a boundary (root commit / shallow edge).
     pub is_boundary: bool,
-    /// Whether that commit has a parent (so "blame previous" is possible).
-    pub has_parent: bool,
+    /// Path of the file in that commit's first parent, for "blame previous".
+    /// `None` when the commit added the file (or has no parent).
+    pub prev_path: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -278,6 +279,15 @@ pub struct BlameResult {
     pub rev_short: String,
     pub lines: Vec<String>,
     pub hunks: Vec<BlameHunk>,
+}
+
+/// Where `path` of `commit` was in its first parent, following a rename.
+fn path_in_parent(repo: &Repository, commit: &git2::Commit, path: &str) -> Option<String> {
+    let parent = commit.parent(0).ok()?.tree().ok()?;
+    if parent.get_path(Path::new(path)).is_ok() {
+        return Some(path.to_string());
+    }
+    find_rename_source(repo, &parent, &commit.tree().ok()?, path).ok().flatten()
 }
 
 const MAX_BLAME_BYTES: usize = 8 * 1024 * 1024;
@@ -317,10 +327,14 @@ pub fn read_blame(repo: &Repository, path: &str, rev: Option<&str>) -> Result<Bl
     opts.newest_commit(commit.id());
     let blame = repo.blame_file(Path::new(path), Some(&mut opts))?;
 
-    let mut cache: HashMap<Oid, (String, i64, String, String, bool)> = HashMap::new();
+    let mut cache: HashMap<Oid, (String, i64, String, String, Option<String>)> = HashMap::new();
     let mut hunks = Vec::with_capacity(blame.len());
     for h in blame.iter() {
         let oid = h.final_commit_id();
+        let orig_path = h
+            .path()
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_else(|| path.to_string());
         let info = match cache.get(&oid) {
             Some(i) => i.clone(),
             None => {
@@ -333,7 +347,7 @@ pub fn read_blame(repo: &Repository, path: &str, rev: Option<&str>) -> Result<Bl
                             c.time().seconds(),
                             graph::commit_summary(&c),
                             graph::decode_text(a.email_bytes(), c.message_encoding()),
-                            c.parent_count() > 0,
+                            path_in_parent(repo, &c, &orig_path),
                         )
                     }
                     Err(_) => {
@@ -344,7 +358,7 @@ pub fn read_blame(repo: &Repository, path: &str, rev: Option<&str>) -> Result<Bl
                             sig.when().seconds(),
                             String::new(),
                             graph::decode_text(sig.email_bytes(), None),
-                            false,
+                            None,
                         )
                     }
                 };
@@ -361,13 +375,10 @@ pub fn read_blame(repo: &Repository, path: &str, rev: Option<&str>) -> Result<Bl
             summary: info.2,
             start_line: h.final_start_line(),
             line_count: h.lines_in_hunk(),
-            orig_path: h
-                .path()
-                .map(|p| p.to_string_lossy().to_string())
-                .unwrap_or_else(|| path.to_string()),
+            orig_path,
             orig_start_line: h.orig_start_line(),
             is_boundary: h.is_boundary(),
-            has_parent: info.4,
+            prev_path: info.4,
         });
     }
 
@@ -459,6 +470,16 @@ mod tests {
         assert_eq!(d.len(), 1);
         assert_eq!(d[0].status, "renamed");
 
+        // Lines changed by the renaming commit lead back to the old path.
+        std::fs::write(dir.join("b.txt"), format!("{body}more\nagain\n")).unwrap();
+        git(&dir, &["mv", "b.txt", "c.txt"]);
+        std::fs::write(dir.join("c.txt"), format!("{body}more\nAGAIN\n")).unwrap();
+        git(&dir, &["commit", "-qam", "rename and edit"]);
+        let blame = read_blame(&repo, "c.txt", None).unwrap();
+        let last = blame.hunks.last().unwrap();
+        assert_eq!(last.summary, "rename and edit");
+        assert_eq!(last.prev_path.as_deref(), Some("b.txt"));
+
         assert!(read_file_history(&repo, "../x", None, 0, 10).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -479,7 +500,8 @@ mod tests {
         assert_eq!(total, 3);
         assert_eq!(b.hunks[0].summary, "first");
         assert_eq!(b.hunks[1].summary, "second");
-        assert!(b.hunks[1].has_parent);
+        assert_eq!(b.hunks[1].prev_path.as_deref(), Some("f.txt"));
+        assert_eq!(b.hunks[0].prev_path, None, "the commit that added the file");
 
         let prev = read_blame(&repo, "f.txt", Some(&format!("{}^", b.hunks[1].oid))).unwrap();
         assert_eq!(prev.lines, vec!["one", "two"]);

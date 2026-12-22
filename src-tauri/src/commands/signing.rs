@@ -152,7 +152,7 @@ async fn sign_test_commit(global_config: Option<&Path>) -> Result<crate::git::wr
             return Ok(init);
         }
         // Identity fallbacks only; the signing settings come from the config.
-        git(&["-c", "user.name=Twig", "-c", "user.email=twig@localhost", "commit", "-q", "--allow-empty", "-S", "-m", "signing test"])
+        git(&["-c", "user.name=Twig", "-c", "user.email=twig@localhost", "commit", "-q", "--allow-empty", "--no-verify", "-S", "-m", "signing test"])
             .output()
             .await
     }
@@ -198,7 +198,7 @@ pub(crate) fn commit_result(out: crate::git::writer::GitOutput) -> crate::comman
     if out.success {
         out.into()
     } else {
-        crate::commands::staging::CommandResult { success: false, message: signing_hint(out.stderr.trim()) }
+        crate::commands::staging::CommandResult { success: false, message: signing_hint(&out.failure_message()) }
     }
 }
 

@@ -8,6 +8,7 @@ import type {
   GrepOptions,
   GrepResult,
   CommitOpResult,
+  HeadState,
   PatchInfo,
   PickManyResult,
   ConflictVersions,
@@ -41,8 +42,14 @@ export function revertCommit(path: string, oid: string): Promise<CommitOpResult>
   return invoke<CommitOpResult>("revert_commit", { path, oid });
 }
 
-export function resetToCommit(path: string, oid: string, mode: ResetMode): Promise<CommitOpResult> {
-  return invoke<CommitOpResult>("reset_to_commit", { path, oid, mode });
+/** With `expected` (an undo), refuses if HEAD is no longer there. */
+export function resetToCommit(
+  path: string,
+  oid: string,
+  mode: ResetMode,
+  expected?: HeadState,
+): Promise<CommitOpResult> {
+  return invoke<CommitOpResult>("reset_to_commit", { path, oid, mode, expected: expected ?? null });
 }
 
 export function getHeadReflog(path: string, limit?: number): Promise<ReflogEntry[]> {
@@ -55,8 +62,9 @@ export function restoreHead(
   oid: string,
   branch: string | null,
   autoStash: boolean,
+  expected?: HeadState,
 ): Promise<CommitOpResult> {
-  return invoke<CommitOpResult>("restore_head", { path, oid, branch, autoStash });
+  return invoke<CommitOpResult>("restore_head", { path, oid, branch, autoStash, expected: expected ?? null });
 }
 
 // ── Tags ──────────────────────────────────────────────────────────────

@@ -39,7 +39,7 @@
     busy = true;
     error = null;
     try {
-      const created = await tauri.createBranch(path, branch, target.oid);
+      const created = await tauri.createBranchAt(path, branch, target.oid);
       if (!created.success) {
         error = created.message.trim() || tr("graph.branchCreateError");
         return;

@@ -5,6 +5,12 @@ import type { CommitInfo } from "./graph";
 
 export type ResetMode = "soft" | "mixed" | "hard" | "keep";
 
+/** Where HEAD points: its commit, and its branch unless detached. */
+export interface HeadState {
+  oid: string | null;
+  branch: string | null;
+}
+
 export interface CommitOpResult {
   success: boolean;
   message: string;
@@ -14,6 +20,8 @@ export interface CommitOpResult {
   previous_branch: string | null;
   /** Stash commit created to keep uncommitted changes, if any. */
   stash_oid: string | null;
+  /** Where the operation left HEAD; pass it back when undoing. */
+  new_head: HeadState;
 }
 
 /** Result of cherry-picking several commits. */
@@ -248,7 +256,8 @@ export interface BlameHunk {
   orig_path: string;
   orig_start_line: number;
   is_boundary: boolean;
-  has_parent: boolean;
+  /** The file's path in that commit's parent; null when the commit added it. */
+  prev_path: string | null;
 }
 
 export interface BlameResult {

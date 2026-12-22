@@ -457,10 +457,13 @@ pub async fn continue_operation(
     kind: &str,
     message: Option<&str>,
 ) -> Result<GitOutput, TwigError> {
+    // A message typed in the UI has no git comments: a line such as
+    // "#42 fixed" is text, as in the commit box.
+    let typed = message.map(str::trim).filter(|m| !m.is_empty()).map(String::from);
     let message = message.map(strip_comments).filter(|m| !m.is_empty());
     match kind {
         "merge" => {
-            let msg = match message {
+            let msg = match typed {
                 Some(m) => m,
                 None => std::fs::read_to_string(gitdir.join("MERGE_MSG"))
                     .map(|m| strip_comments(&m))
@@ -471,7 +474,7 @@ pub async fn continue_operation(
                     "a commit message is required to conclude the merge".to_string(),
                 ));
             }
-            run_git_noedit(repo_path, &["commit", "--cleanup=strip", "-m", &msg], &[]).await
+            run_git_noedit(repo_path, &["commit", "--cleanup=whitespace", "-m", &msg], &[]).await
         }
         "cherry_pick" | "revert" => {
             if let Some(m) = &message {
@@ -815,14 +818,15 @@ mod tests {
         assert!(st.conflicts.is_empty());
 
         let gitdir = repo.path().to_path_buf();
-        let out = continue_operation(&dir, &gitdir, "merge", Some("Custom merge\n# comment"))
+        let out = continue_operation(&dir, &gitdir, "merge", Some("#42 Custom merge\n\n# kept\n"))
             .await
             .unwrap();
         assert!(out.success, "{}", out.stderr);
         let repo = Repository::open(&dir).unwrap();
         assert_eq!(read_operation_state(&repo).unwrap().kind, "none");
         let head = repo.head().unwrap().peel_to_commit().unwrap();
-        assert_eq!(head.message().unwrap().trim(), "Custom merge");
+        // Typed text, not git's template: `#` lines are part of the message.
+        assert_eq!(head.message().unwrap().trim(), "#42 Custom merge\n\n# kept");
         assert_eq!(head.parent_count(), 2);
         let _ = std::fs::remove_dir_all(&dir);
     }

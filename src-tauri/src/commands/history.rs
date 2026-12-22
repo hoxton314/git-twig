@@ -11,7 +11,7 @@ use crate::state::AppState;
 use super::conflicts::merge_output;
 use super::staging::CommandResult;
 
-fn busy(kind: &str) -> CommandResult {
+pub(crate) fn busy(kind: &str) -> CommandResult {
     CommandResult {
         success: false,
         message: format!(

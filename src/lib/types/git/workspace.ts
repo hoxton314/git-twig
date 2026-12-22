@@ -1,4 +1,6 @@
 /** Submodule and worktree types. Re-exported by `types/git.ts`. */
+import type { CommandResult } from "./common";
+
 
 // ── Submodules ───────────────────────────────────────────────────────
 
@@ -14,6 +16,12 @@ export interface SubmoduleInfo {
 }
 
 // ── Worktrees ────────────────────────────────────────────────────────
+
+/** Result of `worktree_remove`. */
+export interface RemoveWorktreeResult extends CommandResult {
+  /** Refused because the worktree has changes; `force` discards them. */
+  has_changes: boolean;
+}
 
 export interface WorktreeInfo {
   name: string | null;
