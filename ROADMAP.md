@@ -50,6 +50,14 @@ Order within a release is rough priority.
   manifest is built in CI but not yet on Flathub; signing is wired up and needs the certificates
   described in `docs/SIGNING.md`.)
 
+## v0.7 — Reviews
+
+- [x] Review pull requests in the app: conversation, line comments, approve or request changes
+  (GitHub, GitLab, Gitea/Forgejo).
+- [x] End-to-end scenarios for conflicts, sync, tabs, changes and reviews; checks that every action
+  names its repository and that Rust and TypeScript types agree.
+- [x] Website.
+
 ## v1.0 — Stable
 
 1.0 is a quality bar rather than a feature list:
@@ -57,7 +65,7 @@ Order within a release is rough priority.
 - Core flows covered by end-to-end tests.
 - No open bugs that can lose data.
 - Verified on large repositories.
-- Signed builds on every platform.
+- Signed builds, or a clear note wherever they are downloaded that macOS and Windows show a prompt.
 - The updater has worked across at least two real releases.
 - A user guide and an accessibility audit.
 
