@@ -42,11 +42,11 @@ fn states_for_filter(filter: &str) -> Value {
     }
 }
 
-fn s(v: &Value, ptr: &str) -> String {
+pub(super) fn s(v: &Value, ptr: &str) -> String {
     v.pointer(ptr).and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
-fn opt_s(v: &Value, ptr: &str) -> Option<String> {
+pub(super) fn opt_s(v: &Value, ptr: &str) -> Option<String> {
     v.pointer(ptr).and_then(Value::as_str).map(String::from)
 }
 
@@ -69,8 +69,8 @@ fn map_review_decision(d: &str) -> Option<String> {
     }
 }
 
-/// Map a GraphQL `pullRequests` response into a page of summaries.
-pub fn map_graphql_prs(resp: &Value) -> Result<PrPage, TwigError> {
+/// GraphQL reports errors in a 200 response.
+pub(super) fn graphql_errors(resp: &Value) -> Result<(), TwigError> {
     if let Some(errors) = resp.get("errors").and_then(Value::as_array) {
         let msg = errors
             .iter()
@@ -81,6 +81,12 @@ pub fn map_graphql_prs(resp: &Value) -> Result<PrPage, TwigError> {
             return Err(TwigError::GitHub(msg));
         }
     }
+    Ok(())
+}
+
+/// Map a GraphQL `pullRequests` response into a page of summaries.
+pub fn map_graphql_prs(resp: &Value) -> Result<PrPage, TwigError> {
+    graphql_errors(resp)?;
     let conn = resp
         .pointer("/data/repository/pullRequests")
         .ok_or_else(|| TwigError::GitHub("Repository not found or not accessible".into()))?;

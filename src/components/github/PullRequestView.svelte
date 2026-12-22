@@ -1,19 +1,52 @@
 <script lang="ts">
-  import { ExternalLink, GitBranch, Loader2, Download, ChevronRight, ChevronDown, RefreshCw } from "lucide-svelte";
+  import { ExternalLink, GitBranch, Loader2, Download, ChevronRight, ChevronDown, MessageSquare, RefreshCw } from "lucide-svelte";
   import { open as openUrl } from "@tauri-apps/plugin-shell";
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import DiffHunk from "../diff/DiffHunk.svelte";
+  import Markdown from "../shared/Markdown.svelte";
   import CiBadge from "./CiBadge.svelte";
+  import CommentBox from "./CommentBox.svelte";
+  import PrConversationView from "./PrConversation.svelte";
+  import PrThreadView from "./PrThread.svelte";
+  import ReviewBar from "./ReviewBar.svelte";
   import * as tauri from "../../lib/tauri";
-  import { renderMarkdown } from "../../lib/markdown";
   import { ciStatusFor, refreshCi } from "../../lib/stores/ci";
   import { diffViewMode } from "../../lib/stores/ui";
   import { settings } from "../../lib/stores/settings";
   import { refreshAll } from "../../lib/stores/graph";
   import { toast, toastError } from "../../lib/stores/toasts";
-  import type { HostedRemote, PrDetail, PrFile, PrSummary } from "../../lib/types/hosting";
+  import {
+    anchorOf,
+    boxKey,
+    clearSubmitted,
+    draftAnchor,
+    draftFromBox,
+    draftOf,
+    isOnLine,
+    lineComment,
+    placeThreads,
+    prKey,
+    reanchor,
+    rememberText,
+    reopenBoxes,
+    reviewDrafts,
+    unsentKeys,
+    unsentText,
+    updateDraft,
+    type DraftComment,
+  } from "../../lib/stores/prReview";
+  import type { DiffLine } from "../../lib/types/git";
+  import type {
+    HostedRemote,
+    PrConversation,
+    PrDetail,
+    PrFile,
+    PrSummary,
+    PrThread,
+    ReviewEvent,
+  } from "../../lib/types/hosting";
   import { relativeTime, reviewLabel, stateLabel, markers, segments } from "./prFormat";
-  import { t, tr } from "../../lib/i18n";
+  import { t, tr, type MessageKey } from "../../lib/i18n";
 
   interface Props {
     repoPath: string;
@@ -21,32 +54,40 @@
     summary: PrSummary;
     /** Changes when the user asks for a refresh. */
     refreshCount?: number;
+    /** A review was submitted: the list may show an outdated review state. */
+    onreviewed?: () => void;
   }
 
-  let { repoPath, remote, summary, refreshCount = 0 }: Props = $props();
+  let { repoPath, remote, summary, refreshCount = 0, onreviewed }: Props = $props();
 
-  type Tab = "description" | "files" | "checks";
-  let tab = $state<Tab>("description");
+  type Tab = "conversation" | "files" | "checks";
+  let tab = $state<Tab>("conversation");
 
   let detail = $state<PrDetail | null>(null);
   let detailError = $state("");
   let loadingDetail = $state(false);
 
+  let conversation = $state<PrConversation | null>(null);
+  let conversationError = $state("");
+
   let files = $state<PrFile[] | null>(null);
   let filesError = $state("");
   let loadingFiles = $state(false);
+  let filesRequest: Promise<void> | null = null;
   let collapsed = $state<Set<string>>(new Set());
 
   let checkingOut = $state(false);
+
+  const shown = $derived(detail?.summary ?? summary);
 
   // Sequence guard: switching PRs quickly must not show stale results.
   let seq = 0;
 
   // Re-load only when a different PR (or remote) is selected — not when the
   // list refreshes and hands us a new object for the same PR.
-  const prKey = $derived(`${remote.remote_name}#${summary.number}`);
+  const selection = $derived(`${remote.remote_name}#${summary.number}`);
   $effect(() => {
-    void prKey;
+    void selection;
     untrack(() => reset());
   });
 
@@ -57,9 +98,9 @@
     untrack(() => {
       seq++;
       detailError = "";
-      files = null;
-      loadingFiles = false;
+      forgetFiles();
       loadDetail();
+      loadConversation();
       if (tab === "files") loadFiles();
     });
   });
@@ -68,13 +109,22 @@
     seq++;
     detail = null;
     detailError = "";
+    conversation = null;
+    forgetFiles();
+    editing = null;
+    composing = new Set();
+    collapsed = new Set();
+    tab = "conversation";
+    loadDetail();
+    loadConversation();
+  }
+
+  function forgetFiles() {
     files = null;
     filesError = "";
-    // The request for the previous PR no longer clears it (see `seq`).
+    filesRequest = null;
+    // A request that is still running no longer clears it (see `seq`).
     loadingFiles = false;
-    collapsed = new Set();
-    tab = "description";
-    loadDetail();
   }
 
   async function loadDetail() {
@@ -92,23 +142,172 @@
     }
   }
 
-  async function loadFiles() {
-    if (files || loadingFiles) return;
+  let conversationSeq = 0;
+
+  /** Keeps what is shown until the answer arrives. */
+  async function loadConversation() {
+    // Only the last request counts: each action asks for a fresh state.
+    const my = ++conversationSeq;
+    conversationError = "";
+    try {
+      const c = await tauri.hostingPrConversation(repoPath, remote.remote_name, summary.number);
+      if (my === conversationSeq) conversation = c;
+    } catch (err) {
+      if (my === conversationSeq) conversationError = String(err);
+    }
+  }
+
+  function loadFiles(): Promise<void> {
+    if (files) return Promise.resolve();
+    return (filesRequest ??= fetchFiles());
+  }
+
+  async function fetchFiles() {
     const my = seq;
     loadingFiles = true;
     filesError = "";
     try {
-      const f = await tauri.hostingPrFiles(repoPath, remote.remote_name, summary.number);
+      // Comments refer to a commit: the head has to be the one of this diff.
+      const [d, f] = await Promise.all([
+        tauri.hostingGetPr(repoPath, remote.remote_name, summary.number),
+        tauri.hostingPrFiles(repoPath, remote.remote_name, summary.number),
+      ]);
       if (my !== seq) return;
+      detail = d;
       files = f;
+      const boxes = `${key}|line|`;
+      const { open, moved } = reopenBoxes(unsentKeys(boxes), f);
+      composing = new Set(open);
+      const typed = moved.map((k) => draftFromBox(k, unsentText(boxes + k)));
+      updateDraft(key, (d) => ({ ...d, comments: reanchor([...d.comments, ...typed], f).comments }));
+      moved.forEach((k) => rememberText(boxes + k, ""));
       // Big PRs start collapsed so the view stays responsive.
       if (f.length > 25) collapsed = new Set(f.map((x) => x.path));
     } catch (err) {
       if (my !== seq) return;
       filesError = String(err);
+      filesRequest = null;
     } finally {
       if (my === seq) loadingFiles = false;
     }
+  }
+
+  // ── Review ─────────────────────────────────────────────────────────
+  const key = $derived(prKey(remote, summary.number));
+  const draft = $derived(draftOf($reviewDrafts, key));
+  const threads = $derived(conversation?.threads ?? []);
+  /** Drafts on lines that are no longer in the diff. */
+  const lost = $derived(files ? reanchor(draft.comments, files).lost : []);
+  const canReview = $derived(shown.state === "open" || draft.comments.length > 0 || !!draft.body);
+  const commentOnly = $derived(shown.state !== "open" || (!!conversation?.viewer_is_author && remote.provider !== "gitlab"));
+
+  /** Lines with an open comment box, as `boxKey`s. */
+  let composing = $state<Set<string>>(new Set());
+  /** Id of the draft being edited. */
+  let editing = $state<string | null>(null);
+
+  function compose(path: string, line: DiffLine, open: boolean) {
+    const next = new Set(composing);
+    if (open) next.add(boxKey(path, line));
+    else next.delete(boxKey(path, line));
+    composing = next;
+  }
+
+  /** Run something that changes the conversation, then show the result. */
+  async function act(failed: MessageKey, run: () => Promise<unknown>): Promise<boolean> {
+    const my = seq;
+    try {
+      await run();
+    } catch (err) {
+      toastError(tr(failed), err);
+      return false;
+    }
+    if (my === seq) await loadConversation();
+    return true;
+  }
+
+  const comment = (text: string) =>
+    act("prs.commentFailed", () => tauri.hostingAddPrComment(repoPath, remote.remote_name, summary.number, text));
+  const reply = (thread: PrThread, text: string) =>
+    act("prs.commentFailed", () => tauri.hostingReplyPrThread(repoPath, remote.remote_name, summary.number, thread.id, text));
+  const resolve = (thread: PrThread, resolved: boolean) =>
+    act("prs.resolveFailed", () => tauri.hostingResolvePrThread(repoPath, remote.remote_name, summary.number, thread.id, resolved));
+
+  function addToReview(file: PrFile, line: DiffLine, text: string): boolean {
+    updateDraft(key, (d) => ({ ...d, comments: [...d.comments, lineComment(file, line, text)] }));
+    compose(file.path, line, false);
+    return true;
+  }
+
+  async function commentNow(file: PrFile, line: DiffLine, text: string): Promise<boolean> {
+    const my = seq;
+    const { id: _, text: __, ...single } = lineComment(file, line, text);
+    const ok = await act("prs.commentFailed", () =>
+      tauri.hostingSubmitPrReview(repoPath, remote.remote_name, summary.number, {
+        event: "comment",
+        body: "",
+        head_sha: shown.head_sha,
+        comments: [single],
+      }),
+    );
+    if (ok && my === seq) compose(file.path, line, false);
+    return ok;
+  }
+
+  function editDraft(id: string, body: string): boolean {
+    updateDraft(key, (d) => ({ ...d, comments: d.comments.map((c) => (c.id === id ? { ...c, body } : c)) }));
+    editing = null;
+    return true;
+  }
+
+  function removeDraft(id: string) {
+    rememberText(`${key}|draft|${id}`, "");
+    updateDraft(key, (d) => ({ ...d, comments: d.comments.filter((c) => c.id !== id) }));
+  }
+
+  function moveToSummary(c: DraftComment) {
+    const quoted = `\`${c.path}\`: ${c.body}`;
+    updateDraft(key, (d) => ({ body: d.body ? `${d.body}\n\n${quoted}` : quoted, comments: d.comments.filter((x) => x.id !== c.id) }));
+  }
+
+  async function submitReview(event: ReviewEvent): Promise<boolean> {
+    const my = seq;
+    if (draft.comments.length) {
+      // New commits may have moved the lines since the drafts were written.
+      await loadFiles();
+      if (my !== seq) return false;
+      if (!files || lost.length) {
+        selectTab("files");
+        if (lost.length) toast("warning", tr("prs.lostDrafts"));
+        return false;
+      }
+    }
+    const [target, sent] = [key, draft];
+    const ok = await act("prs.reviewFailed", async () => {
+      const note = await tauri.hostingSubmitPrReview(repoPath, remote.remote_name, summary.number, {
+        event,
+        body: sent.body.trim(),
+        head_sha: shown.head_sha,
+        comments: sent.comments.map(({ id: _, text: __, ...c }) => c),
+      });
+      clearSubmitted(target, sent);
+      if (note) toast("warning", note);
+      else toast("success", tr("prs.reviewSubmitted"));
+    });
+    if (ok) onreviewed?.();
+    return ok;
+  }
+
+  let root = $state<HTMLElement | null>(null);
+
+  async function showThread(thread: PrThread) {
+    const my = seq;
+    selectTab("files");
+    await loadFiles();
+    if (my !== seq || !thread.path) return;
+    if (collapsed.has(thread.path)) toggleFile(thread.path);
+    await tick();
+    root?.querySelector(`.file [data-thread="${CSS.escape(thread.id)}"]`)?.scrollIntoView({ block: "center" });
   }
 
   function selectTab(next: Tab) {
@@ -138,17 +337,7 @@
     }
   }
 
-  // Links in rendered markdown open in the system browser, never in the webview.
-  function handleBodyClick(e: MouseEvent) {
-    const a = (e.target as HTMLElement | null)?.closest("a");
-    if (!a) return;
-    e.preventDefault();
-    const href = a.getAttribute("href");
-    if (href && /^(https?:|mailto:)/i.test(href)) openUrl(href);
-  }
-
-  const shown = $derived(detail?.summary ?? summary);
-  const bodyHtml = $derived(detail ? renderMarkdown(detail.body) : "");
+  const entryCount = $derived(conversation ? threads.length + conversation.comments.length + conversation.reviews.length : 0);
   const ci = $derived(ciStatusFor(summary.head_sha, repoPath, remote.remote_name));
   const checks = $derived($ci.status?.checks ?? []);
   const reviewText = $derived(reviewLabel(summary.review_state));
@@ -157,7 +346,27 @@
   const CHECK_ICON: Record<string, string> = { success: "✓", failure: "✗", pending: "●", neutral: "–" };
 </script>
 
-<div class="pr-view">
+{#snippet threadView(thread: PrThread)}
+  <PrThreadView {thread} memo="{key}|thread|{thread.id}" onreply={(text) => reply(thread, text)} onresolve={(resolved) => resolve(thread, resolved)} />
+{/snippet}
+
+{#snippet draftView(c: DraftComment)}
+  <div class="draft">
+    <div class="draft-head">
+      <span class="tag">{$t("prs.draftComment")}</span>
+      <button class="link" onclick={() => (editing = c.id)}>{$t("common.edit")}</button>
+      <button class="link" onclick={() => removeDraft(c.id)}>{$t("common.delete")}</button>
+      {#if lost.includes(c)}<button class="link" onclick={() => moveToSummary(c)}>{$t("prs.moveToSummary")}</button>{/if}
+    </div>
+    {#if editing === c.id}
+      <CommentBox memo="{key}|draft|{c.id}" initial={c.body} placeholder={$t("prs.lineCommentPlaceholder")} submitLabel={$t("common.save")} onsubmit={(text) => editDraft(c.id, text)} oncancel={() => (editing = null)} focus />
+    {:else}
+      <Markdown source={c.body} />
+    {/if}
+  </div>
+{/snippet}
+
+<div class="pr-view" bind:this={root}>
   <header class="pr-header">
     <div class="title-row">
       <h3 class="pr-title">{shown.title} <span class="pr-num">{prSign}{shown.number}</span></h3>
@@ -203,7 +412,7 @@
   </header>
 
   <div class="tabs" role="tablist">
-    <button class="tab" class:active={tab === "description"} role="tab" aria-selected={tab === "description"} onclick={() => selectTab("description")}>{$t("prs.tabDescription")}</button>
+    <button class="tab" class:active={tab === "conversation"} role="tab" aria-selected={tab === "conversation"} onclick={() => selectTab("conversation")}>{$t("prs.tabConversation")}{#if entryCount}{"\u00a0"}<span class="count">{entryCount}</span>{/if}</button>
     <button class="tab" class:active={tab === "files"} role="tab" aria-selected={tab === "files"} onclick={() => selectTab("files")}>
       {$t("prs.tabFiles")}{#if detail?.changed_files != null}{"\u00a0"}<span class="count">{detail.changed_files}</span>{/if}
     </button>
@@ -213,18 +422,23 @@
   </div>
 
   <div class="tab-body">
-    {#if tab === "description"}
+    {#if tab === "conversation"}
       {#if loadingDetail}
         <div class="placeholder"><Loader2 size={16} class="spinner" /> {$t("common.loading")}</div>
       {:else if detailError}
         <div class="error">{detailError}</div>
       {:else if detail && detail.body.trim()}
-        <!-- Safe: renderMarkdown escapes all input and emits only whitelisted markup. -->
-        <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class="markdown" onclick={handleBodyClick}>{@html bodyHtml}</div>
+        <Markdown source={detail.body} />
       {:else if detail}
         <div class="placeholder">{$t("prs.noDescription")}</div>
+      {/if}
+      {#if conversationError}
+        <div class="error conversation-error">{$t("prs.conversationFailed")} {conversationError}</div>
+      {/if}
+      {#if conversation}
+        <PrConversationView {conversation} memo={key} oncomment={comment} onreply={reply} onresolve={resolve} onopen={showThread} />
+      {:else if !conversationError && !loadingDetail}
+        <div class="placeholder"><Loader2 size={16} class="spinner" /> {$t("prs.loadingConversation")}</div>
       {/if}
     {:else if tab === "files"}
       {#if loadingFiles}
@@ -234,7 +448,19 @@
       {:else if files && files.length === 0}
         <div class="placeholder">{$t("prs.noFiles")}</div>
       {:else if files}
+        {#if lost.length}
+          <div class="lost">
+            <div>{$t("prs.lostDrafts")}</div>
+            {#each lost as c (c.id)}
+              <code>{c.path}</code>
+              {@render draftView(c)}
+            {/each}
+          </div>
+        {/if}
         {#each files as f (f.path + (f.old_path ?? ""))}
+          {@const { placed, loose } = placeThreads(f, threads)}
+          {@const drafts = draft.comments.filter((c) => c.path === f.path && !lost.includes(c))}
+          {@const talk = placed.length + loose.length + drafts.length}
           <div class="file">
             <button class="file-header" onclick={() => toggleFile(f.path)} aria-expanded={!collapsed.has(f.path)}>
               {#if collapsed.has(f.path)}<ChevronRight size={13} />{:else}<ChevronDown size={13} />{/if}
@@ -242,9 +468,13 @@
               <span class="file-path" title={f.path}>
                 {#if f.old_path}<span class="old-path">{f.old_path} → </span>{/if}{f.path}
               </span>
+              {#if talk}<span class="talk" title={$t("prs.commentsInFile", { count: talk })}><MessageSquare size={11} /> {talk}</span>{/if}
               <span class="file-stats"><span class="add">+{f.additions}</span> <span class="del">−{f.deletions}</span></span>
             </button>
             {#if !collapsed.has(f.path)}
+              {#if loose.length}
+                <div class="loose">{#each loose as thread (thread.id)}{@render threadView(thread)}{/each}</div>
+              {/if}
               <div class="file-diff">
                 {#if f.patch_missing}
                   <div class="placeholder small">{$t("prs.diffUnavailable")}</div>
@@ -252,7 +482,36 @@
                   <div class="placeholder small">{$t("prs.noTextualChanges")}</div>
                 {:else}
                   {#each f.hunks as hunk, hi (hi)}
-                    <DiffHunk {hunk} mode={$diffViewMode} tabSize={$settings.tab_size} wrap={$settings.word_wrap_in_diffs} />
+                    <DiffHunk
+                      {hunk}
+                      mode={$diffViewMode}
+                      tabSize={$settings.tab_size}
+                      wrap={$settings.word_wrap_in_diffs}
+                      oncomment={(line) => compose(f.path, line, true)}
+                      hasBelow={(line) =>
+                        composing.has(boxKey(f.path, line)) ||
+                        placed.some((x) => isOnLine(x, line)) ||
+                        drafts.some((c) => draftAnchor(c) === anchorOf(line))}
+                    >
+                      {#snippet below(line)}
+                        <div class="line-talk">
+                          {#each placed.filter((x) => isOnLine(x, line)) as thread (thread.id)}{@render threadView(thread)}{/each}
+                          {#each drafts.filter((c) => draftAnchor(c) === anchorOf(line)) as c (c.id)}{@render draftView(c)}{/each}
+                          {#if composing.has(boxKey(f.path, line))}
+                            <CommentBox
+                              memo="{key}|line|{boxKey(f.path, line)}"
+                              placeholder={$t("prs.lineCommentPlaceholder")}
+                              submitLabel={$t("prs.addToReview")}
+                              onsubmit={(text) => addToReview(f, line, text)}
+                              secondaryLabel={$t("prs.commentNow")}
+                              onsecondary={(text) => commentNow(f, line, text)}
+                              oncancel={() => compose(f.path, line, false)}
+                              focus
+                            />
+                          {/if}
+                        </div>
+                      {/snippet}
+                    </DiffHunk>
                   {/each}
                 {/if}
               </div>
@@ -292,6 +551,11 @@
       {/if}
     {/if}
   </div>
+  {#if canReview}
+    {#key key}
+      <ReviewBar {draft} {commentOnly} blocked={!!conversation?.has_pending_review} onbody={(body) => updateDraft(key, (d) => ({ ...d, body }))} onsubmit={submitReview} />
+    {/key}
+  {/if}
   <div class="footer-hint"><GitBranch size={11} /> {#each segments($t("github.via", { project: remote.project_path, ...markers("remote") })) as seg}{#if seg.param === "remote"}<code>{remote.remote_name}</code>{:else}{seg.text}{/if}{/each}</div>
 </div>
 
@@ -469,7 +733,8 @@
 
   .tab-body {
     flex: 1;
-    overflow-y: auto;
+    /* Not auto: WebKit keeps the old width when a scrollbar appears after loading. */
+    overflow-y: scroll;
     padding: 12px 0;
     min-height: 0;
   }
@@ -496,106 +761,72 @@
     word-break: break-word;
   }
 
-  .markdown {
-    font-size: 13px;
-    line-height: 1.55;
-    color: var(--color-text-primary);
-    word-wrap: break-word;
+  .conversation-error {
+    margin-top: 12px;
   }
 
-  .markdown :global(h1),
-  .markdown :global(h2),
-  .markdown :global(h3),
-  .markdown :global(h4),
-  .markdown :global(h5),
-  .markdown :global(h6) {
-    margin: 14px 0 6px;
-    font-weight: 600;
-    line-height: 1.3;
+  .line-talk,
+  .loose,
+  .lost {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
   }
 
-  .markdown :global(h1) { font-size: 17px; }
-  .markdown :global(h2) { font-size: 15px; }
-  .markdown :global(h3) { font-size: 14px; }
-  .markdown :global(h4),
-  .markdown :global(h5),
-  .markdown :global(h6) { font-size: 13px; }
-
-  .markdown :global(p) {
-    margin: 0 0 10px;
-  }
-
-  .markdown :global(ul),
-  .markdown :global(ol) {
-    margin: 0 0 10px;
-    padding-left: 22px;
-  }
-
-  .markdown :global(li.md-task) {
-    list-style: none;
-    margin-left: -18px;
-  }
-
-  .markdown :global(.md-check) {
-    color: var(--color-text-muted);
-  }
-
-  .markdown :global(.md-check.done) {
-    color: var(--color-diff-add-text);
-  }
-
-  .markdown :global(code) {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    padding: 1px 4px;
-    border-radius: 3px;
-    background: var(--color-surface-elevated);
-  }
-
-  .markdown :global(pre) {
-    margin: 0 0 10px;
-    padding: 10px 12px;
-    border-radius: 6px;
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    overflow-x: auto;
-  }
-
-  .markdown :global(pre code) {
-    padding: 0;
-    background: none;
-  }
-
-  .markdown :global(blockquote) {
-    margin: 0 0 10px;
-    padding: 0 12px;
-    border-left: 3px solid var(--color-border);
-    color: var(--color-text-muted);
-  }
-
-  .markdown :global(hr) {
-    border: none;
+  .loose {
+    padding: 8px 12px;
     border-top: 1px solid var(--color-border);
-    margin: 12px 0;
   }
 
-  .markdown :global(table) {
-    border-collapse: collapse;
-    margin: 0 0 10px;
+  .lost {
+    margin-bottom: 8px;
+    padding: 8px 12px;
+    border: 1px solid var(--color-lane-2);
+    border-radius: 6px;
     font-size: 12px;
   }
 
-  .markdown :global(th),
-  .markdown :global(td) {
-    border: 1px solid var(--color-border);
-    padding: 4px 8px;
+  .draft {
+    padding: 8px 10px;
+    border: 1px dashed var(--color-accent);
+    border-radius: 6px;
   }
 
-  .markdown :global(a.md-link) {
+  .draft-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .tag {
+    padding: 0 6px;
+    border: 1px solid var(--color-accent);
+    border-radius: 8px;
     color: var(--color-accent);
-    text-decoration: underline;
-    text-underline-offset: 2px;
+    font-size: 10px;
+  }
+
+  .link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-accent);
+    font-size: 11px;
     cursor: pointer;
+  }
+
+  .link:hover {
+    text-decoration: underline;
+  }
+
+  .talk {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+    color: var(--color-accent);
+    font-size: 11px;
   }
 
   .file {

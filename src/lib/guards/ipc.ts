@@ -98,14 +98,14 @@ export function invokeCalls(files: SourceFile[]): { file: string; name: string; 
   return out;
 }
 
-/** Structs with `derive(Serialize)` and named fields; `serde(flatten)` is followed. */
+/** Structs with `derive(Serialize)` or `derive(Deserialize)` and named fields; `serde(flatten)` is followed. */
 export function rustShapes(files: SourceFile[]): Shape[] {
   const own = new Map<string, { flattened: string[]; fields: Map<string, boolean> }>();
   for (const { source } of files) {
     const text = stripRust(source);
     for (const m of text.matchAll(/((?:#\[[^\]]*\]\s*)+)pub struct (\w+)\s*\{/g)) {
       const [head, attrs, name] = m;
-      if (!/derive\([^)]*\bSerialize\b/.test(attrs)) continue;
+      if (!/derive\([^)]*\b(Serialize|Deserialize)\b/.test(attrs)) continue;
       const rename = /rename_all = "(\w+)"/.exec(attrs)?.[1];
       const shape = { flattened: [] as string[], fields: new Map<string, boolean>() };
       for (const field of splitList(bracketed(text, m.index + head.length - 1))) {

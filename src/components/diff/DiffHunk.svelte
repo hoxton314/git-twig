@@ -1,6 +1,8 @@
 <script lang="ts" module>
   /** Hunks with more display rows than this render windowed. */
   export const WINDOWED_HUNK_MIN_ROWS = 300;
+  /** The same for hunks with rows inserted by `below`, whose height varies. */
+  const WINDOWED_WITH_BELOW_MIN_ROWS = 3000;
 </script>
 
 <script lang="ts">
@@ -11,7 +13,7 @@
   } from "../../lib/types/git";
   import { highlightLines, isLanguageReady, type SyntaxToken } from "../../lib/diff/highlight";
   import { wordDiff, findMatches, buildSegments, type Range, type Segment } from "../../lib/diff/inline";
-  import { getContext, tick, untrack } from "svelte";
+  import { getContext, tick, untrack, type Snippet } from "svelte";
   import { readable } from "svelte/store";
   import { t } from "../../lib/i18n";
   import { DIFF_SEARCH_CONTEXT, type DiffSearchRegistry } from "../../lib/diff/searchRegistry";
@@ -34,6 +36,11 @@
     matchPrefix?: string;
     /** `lines` is null for "whole hunk". */
     onaction?: (action: HunkAction, lines: DiffLine[] | null) => void;
+    /** Makes line numbers buttons for commenting on their line. */
+    oncomment?: (line: DiffLine) => void;
+    /** Content shown under the lines for which `hasBelow` holds. */
+    below?: Snippet<[DiffLine]>;
+    hasBelow?: (line: DiffLine) => boolean;
   }
 
   let {
@@ -48,6 +55,9 @@
     search = "",
     matchPrefix = "",
     onaction,
+    oncomment,
+    below,
+    hasBelow,
   }: Props = $props();
 
   // libgit2 emits "\ No newline at end of file" as pseudo-lines with these
@@ -233,10 +243,13 @@
   // ── Windowed rendering ─────────────────────────────────────────────
   // Large hunks render only the rows near the viewport of the nearest
   // scrolling ancestor; spacer rows keep the scroll height right.
-  const WINDOW_MIN_ROWS = WINDOWED_HUNK_MIN_ROWS;
+  const showsBelow = (ri: number) => !!below && !!hasBelow?.(hunk.lines[rows[ri].src]);
+  const windowMinRows = $derived(
+    below && hasBelow && hunk.lines.some(hasBelow) ? WINDOWED_WITH_BELOW_MIN_ROWS : WINDOWED_HUNK_MIN_ROWS,
+  );
   const OVERSCAN = 60;
   const displayCount = $derived(mode === "unified" ? rows.length : splitPairs.length);
-  const windowed = $derived(displayCount > WINDOW_MIN_ROWS);
+  const windowed = $derived(displayCount > windowMinRows);
   let win = $state({ start: 0, end: 2 * OVERSCAN });
   /** Measured (average) row height; 0 until measured. */
   let rowPx = $state(0);
@@ -411,7 +424,10 @@
 
 {#snippet text(ri: number, side: string)}{#each seg(ri) as s, si (si)}{#if s.cls || s.changed || s.match >= 0}{@const mid = s.match >= 0 ? `${matchPrefix}:${ri}:${side}:${s.match}` : undefined}<span class={segClass(s, mid)} data-m={mid} data-match-start={s.matchStart ? "" : undefined}>{s.text}</span>{:else}{s.text}{/if}{/each}{#if rows[ri].noEol}{@render eol()}{/if}{/snippet}
 
-{#snippet lineno(ri: number, n: number | null)}{#if selectable && isChange(rows[ri])}<button class="ln-btn" class:on={selected.has(ri)} aria-pressed={selected.has(ri)} title={$t("diff.selectLine")} onclick={(e) => toggleRow(ri, e)}>{n ?? ""}</button>{:else}{n ?? ""}{/if}{/snippet}
+<!-- `anchor`: the line number that stands for the row (context rows show two). -->
+{#snippet lineno(ri: number, n: number | null, anchor: boolean)}{#if oncomment && anchor && n !== null}<button class="ln-btn comment" title={$t("prs.commentOnLine")} aria-label={$t("prs.commentOnLineN", { line: n })} onclick={() => oncomment(hunk.lines[rows[ri].src])}>{n}</button>{:else if selectable && isChange(rows[ri])}<button class="ln-btn" class:on={selected.has(ri)} aria-pressed={selected.has(ri)} title={$t("diff.selectLine")} onclick={(e) => toggleRow(ri, e)}>{n ?? ""}</button>{:else}{n ?? ""}{/if}{/snippet}
+
+{#snippet belowRow(ri: number, cols: number)}{#if below && showsBelow(ri)}<tr class="below"><td colspan={cols}><div class="below-box"><div class="below-body">{@render below(hunk.lines[rows[ri].src])}</div></div></td></tr>{/if}{/snippet}
 
 <div class="hunk" class:wrap class:syn={!!language} class:hunk-anchor={showHeader} style:tab-size={tabSize} bind:this={rootEl}>
   {#if showHeader}
@@ -455,11 +471,12 @@
               class:line-del={line.origin === "-"}
               class:selected={selected.has(i)}
             >
-              <td class="lineno old-lineno">{@render lineno(i, line.oldLineno)}</td>
-              <td class="lineno new-lineno">{@render lineno(i, line.newLineno)}</td>
+              <td class="lineno old-lineno">{@render lineno(i, line.oldLineno, line.origin === "-")}</td>
+              <td class="lineno new-lineno">{@render lineno(i, line.newLineno, line.origin !== "-")}</td>
               <td class="origin">{line.origin}</td>
               <td class="content">{@render text(i, "u")}</td>
             </tr>
+            {@render belowRow(i, 4)}
           {/each}
           <tr class="spacer" aria-hidden="true" bind:this={bottomSpacer}><td colspan="4" style:height="{(displayCount - range.end) * rowHeight()}px"></td></tr>
         </tbody>
@@ -473,7 +490,7 @@
             {@const n = pair.newRow}
             {@const ctx = o !== null && o === n}
             <tr class="line">
-              <td class="lineno" class:selected={o !== null && !ctx && selected.has(o)}>{#if o !== null}{#if ctx}{rows[o].oldLineno ?? ""}{:else}{@render lineno(o, rows[o].oldLineno)}{/if}{/if}</td>
+              <td class="lineno" class:selected={o !== null && !ctx && selected.has(o)}>{#if o !== null}{@render lineno(o, rows[o].oldLineno, !ctx)}{/if}</td>
               <td
                 class="content split-cell"
                 class:line-del={o !== null && !ctx}
@@ -481,7 +498,7 @@
                 class:selected={o !== null && !ctx && selected.has(o)}
               >{#if o !== null}{@render text(o, "o")}{/if}</td>
               <td class="split-divider"></td>
-              <td class="lineno" class:selected={n !== null && !ctx && selected.has(n)}>{#if n !== null}{#if ctx}{rows[n].newLineno ?? ""}{:else}{@render lineno(n, rows[n].newLineno)}{/if}{/if}</td>
+              <td class="lineno" class:selected={n !== null && !ctx && selected.has(n)}>{#if n !== null}{@render lineno(n, rows[n].newLineno, true)}{/if}</td>
               <td
                 class="content split-cell"
                 class:line-add={n !== null && !ctx}
@@ -489,6 +506,8 @@
                 class:selected={n !== null && !ctx && selected.has(n)}
               >{#if n !== null}{@render text(n, "n")}{/if}</td>
             </tr>
+            {#if o !== null && !ctx}{@render belowRow(o, 5)}{/if}
+            {#if n !== null}{@render belowRow(n, 5)}{/if}
           {/each}
           <tr class="spacer" aria-hidden="true" bind:this={bottomSpacer}><td colspan="5" style:height="{(displayCount - range.end) * rowHeight()}px"></td></tr>
         </tbody>
@@ -572,6 +591,7 @@
   /* Without word wrap, long lines scroll horizontally instead of being clipped. */
   .hunk-scroll {
     overflow-x: auto;
+    container-type: inline-size;
   }
 
   table {
@@ -666,6 +686,40 @@
 
   .ln-btn:hover {
     color: var(--color-accent);
+  }
+
+  tr.line:hover .ln-btn.comment::before {
+    content: "+";
+    float: left;
+    width: 14px;
+    border-radius: 3px;
+    background: var(--color-accent);
+    color: var(--color-bg);
+    font-weight: 700;
+    text-align: center;
+  }
+
+  /* As wide as the visible part, also when long lines scroll sideways. */
+  .below td {
+    white-space: normal;
+    border-top: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  /* Its width must not count when the table sizes its columns. */
+  .below-box {
+    contain: inline-size;
+  }
+
+  .below-body {
+    position: sticky;
+    left: 4px;
+    box-sizing: border-box;
+    width: calc(100cqw - 8px);
+    max-width: 820px;
+    padding: 8px;
+    font-family: var(--font-sans, system-ui, sans-serif);
   }
 
   .ln-btn.on {

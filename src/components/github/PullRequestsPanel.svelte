@@ -357,7 +357,7 @@
 
         <div class="detail">
           {#if selectedPr && remote && repoPath}
-            <PullRequestView {repoPath} {remote} summary={selectedPr} {refreshCount} />
+            <PullRequestView {repoPath} {remote} summary={selectedPr} {refreshCount} onreviewed={reload} />
           {:else}
             <div class="empty">{isGitLab ? $t("prs.selectMr") : $t("prs.selectPr")}</div>
           {/if}

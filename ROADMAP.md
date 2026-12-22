@@ -63,6 +63,5 @@ Order within a release is rough priority.
 
 ## Later, if wanted
 
-- Reviewing pull requests inside Twig (reading and writing comments).
 - GitLab merge requests from forks; HTTPS sign-in for GitLab and Gitea.
 - AI-written commit messages: opt-in only, using your own API key.

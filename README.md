@@ -106,7 +106,8 @@ previous revision.
 ### GitHub, GitLab and Gitea
 
 - Sign in with GitHub (device flow) or a token, kept in your OS keyring and never in a config file.
-- Clone from your account, browse pull/merge requests with their files and checks, check them out,
+- Clone from your account, browse pull/merge requests with their files and checks, **review them**
+  (threads, line comments, approve or request changes), check them out,
   open new ones (including from forks on GitHub) and see CI status on branches. Create new GitHub
   repositories from the app. GitHub Enterprise and self-hosted GitLab/Gitea are supported.
 - HTTPS fetch and push use your stored GitHub token automatically.
