@@ -2,6 +2,7 @@
   /** Sidebar section listing submodules (hidden when the repo has none). */
   import { Boxes, ChevronDown, ChevronRight, Download, RefreshCw } from "lucide-svelte";
   import ContextMenu, { type MenuItem } from "../shared/ContextMenu.svelte";
+  import { activeRepoPath } from "../../lib/stores/repos";
   import { submodules, openAsTab, updateSubmodules, syncSubmodules } from "../../lib/stores/repotools";
   import { toast, toastError } from "../../lib/stores/toasts";
   import type { SubmoduleInfo } from "../../lib/types/git";
@@ -38,18 +39,19 @@
       .join("\n");
   }
 
-  async function run(key: string, fn: () => Promise<void>) {
-    if (busy) return;
+  async function run(key: string, fn: (path: string) => Promise<void>) {
+    const path = $activeRepoPath;
+    if (!path || busy) return;
     busy = key;
     try {
-      await fn();
+      await fn(path);
     } finally {
       busy = null;
     }
   }
 
   function activate(s: SubmoduleInfo) {
-    if (s.status === "uninitialized") run(s.path, () => updateSubmodules(s.path));
+    if (s.status === "uninitialized") run(s.path, (p) => updateSubmodules(p, s.path));
     else openAsTab(s.abs_path);
   }
 
@@ -62,10 +64,10 @@
         { label: tr("submodules.openInNewTab"), action: () => openAsTab(s.abs_path), disabled: s.status === "uninitialized" },
         {
           label: s.status === "uninitialized" ? tr("submodules.initUpdate") : tr("submodules.updateToRecorded"),
-          action: () => run(s.path, () => updateSubmodules(s.path)),
+          action: () => run(s.path, (p) => updateSubmodules(p, s.path)),
           disabled: busy !== null,
         },
-        { label: tr("submodules.syncUrl"), action: () => run(s.path, () => syncSubmodules(s.path)) },
+        { label: tr("submodules.syncUrl"), action: () => run(s.path, (p) => syncSubmodules(p, s.path)) },
         { separator: true },
         {
           label: tr("submodules.copyUrl"),
@@ -96,7 +98,7 @@
         <button
           class="icon-btn"
           class:attention={needsUpdate}
-          onclick={() => run("__all__", () => updateSubmodules())}
+          onclick={() => run("__all__", (p) => updateSubmodules(p, null))}
           disabled={busy !== null}
           title={$t("submodules.updateAllTitle")}
           aria-label={$t("submodules.updateAll")}
@@ -105,7 +107,7 @@
         </button>
         <button
           class="icon-btn"
-          onclick={() => run("__sync__", () => syncSubmodules())}
+          onclick={() => run("__sync__", (p) => syncSubmodules(p, null))}
           disabled={busy !== null}
           title={$t("submodules.syncUrlsTitle")}
           aria-label={$t("submodules.syncUrls")}

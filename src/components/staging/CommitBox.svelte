@@ -278,7 +278,7 @@
     try {
       const result = await tauri.undoCommit(path);
       if (result.success) {
-        await refreshAll();
+        await refreshAll(path);
       } else {
         toast("error", result.message.trim() || tr("commit.undoFailed"), { title: tr("commit.undoFailed") });
       }

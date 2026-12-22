@@ -117,10 +117,8 @@ function stillActive(p: string): boolean {
   return get(activeRepoPath) === p;
 }
 
-/** Refresh stash list for the active repo. */
-export async function refreshStash(path?: string) {
-  const p = path ?? get(activeRepoPath);
-  if (!p) return;
+/** Reload the stash list of `p` (shown only while it is the active repo). */
+export async function refreshStash(p: string) {
   try {
     const entries = await tauri.stashList(p);
     if (stillActive(p)) stashEntries.set(entries);
@@ -211,10 +209,8 @@ async function applyStatus(p: string, status: WorkingStatus, read: number) {
   await resyncSelectedFile(p, status);
 }
 
-/** Refresh working status for the active repo. */
-export async function refreshStatus(path?: string) {
-  const p = path ?? get(activeRepoPath);
-  if (!p) return;
+/** Reload the working status of `p` (shown only while it is the active repo). */
+export async function refreshStatus(p: string) {
   const read = ++statusReads;
   try {
     await applyStatus(p, await tauri.getWorkingStatus(p), read);
@@ -258,12 +254,11 @@ let refreshGen = 0;
 /** The same for `refreshAll`'s other data, which `loadGraph` doesn't load. */
 let refreshAllGen = 0;
 
-/** Refresh commit graph, branches, repo info, and working status. */
-export async function refreshAll(path?: string) {
-  const p = path ?? get(activeRepoPath);
+/** Reload commit graph, branches, repo info and working status of `p`. */
+export async function refreshAll(p: string) {
   // Work finishing in a background tab must not cancel the visible repo's
   // load; that tab reloads when it is selected.
-  if (!p || !stillActive(p)) return;
+  if (!stillActive(p)) return;
   const gen = ++refreshGen;
   const allGen = ++refreshAllGen;
   const read = ++statusReads;

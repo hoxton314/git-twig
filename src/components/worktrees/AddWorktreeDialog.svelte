@@ -62,6 +62,7 @@
   );
 
   async function browse() {
+    const [name, branch, slash] = [repoName, branchForPath, sep];
     const picked = await openDialog({
       directory: true,
       multiple: false,
@@ -69,30 +70,31 @@
       defaultPath: parentDir || undefined,
     });
     if (typeof picked !== "string") return;
-    const leaf = branchForPath ? `${repoName}-${branchForPath.replace(/[\\/]/g, "-")}` : repoName + "-worktree";
-    dir = `${picked.replace(/[\\/]$/, "")}${sep}${leaf}`;
+    const leaf = branch ? `${name}-${branch.replace(/[\\/]/g, "-")}` : name + "-worktree";
+    dir = `${picked.replace(/[\\/]$/, "")}${slash}${leaf}`;
     dirTouched = true;
   }
 
   async function submit(e?: Event) {
     e?.preventDefault();
-    if (!repoPath || !valid || busy) return;
+    const repo = repoPath;
+    if (!repo || !valid || busy) return;
     busy = true;
     error = null;
     const path = dir.trim();
     try {
       const res =
         mode === "new"
-          ? await tauri.worktreeAdd(repoPath, path, { newBranch: newBranch.trim(), commitish: base || undefined })
-          : await tauri.worktreeAdd(repoPath, path, { commitish: existing });
+          ? await tauri.worktreeAdd(repo, path, { newBranch: newBranch.trim(), commitish: base || undefined })
+          : await tauri.worktreeAdd(repo, path, { commitish: existing });
       if (!res.success) {
         error = res.message.trim() || tr("worktrees.addFailedFallback");
         return;
       }
       $addWorktreeOpen = false;
       toast("success", tr("worktrees.created", { path }));
-      await refreshRepoTools(repoPath);
-      refreshAll(repoPath);
+      await refreshRepoTools(repo);
+      refreshAll(repo);
       if (openAfter) await openAsTab(path);
     } catch (err) {
       toastError(tr("worktrees.addFailed"), err);

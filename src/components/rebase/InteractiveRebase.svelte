@@ -6,7 +6,9 @@
     interactiveRebaseDialog,
     operationState,
     refreshOperation,
+    readOperation,
     operationLabel,
+    dialogVisible,
   } from "../../lib/stores/operation";
   import { activeRepoPath, activeRepo } from "../../lib/stores/repos";
   import { branches, workingStatus, refreshAll } from "../../lib/stores/graph";
@@ -50,7 +52,6 @@
   let loadedFor = $state<string | null>(null);
   let running = $state(false);
   let autostash = $state(true);
-  let wasOpen = false;
 
   // Drag state (pointer-based so it works regardless of the webview's
   // native drag-and-drop handling).
@@ -59,24 +60,24 @@
   let listEl = $state<HTMLDivElement | null>(null);
 
   $effect(() => {
-    const open = dialog.open;
-    if (open && !wasOpen) {
+    if (dialog) {
+      const { path, base: from } = dialog;
       untrack(() => {
         rows = [];
         loadError = null;
         loadedFor = null;
-        fromRoot = dialog.base === null;
-        base = dialog.base ?? "";
+        fromRoot = from === null;
+        base = from ?? "";
         if (!fromRoot && !base && head?.upstream) base = head.upstream;
-        if (fromRoot || base) load();
+        if (fromRoot || base) load(path);
       });
     }
-    wasOpen = open;
   });
 
-  async function load() {
-    const path = $activeRepoPath;
-    if (!path) return;
+  let loadReq = 0;
+  async function load(path: string) {
+    const req = ++loadReq;
+    const branch = headName;
     const b = fromRoot ? null : base.trim();
     if (b === "") {
       loadError = tr("rebase.enterBase");
@@ -86,6 +87,7 @@
     loadError = null;
     try {
       const list = await tauri.listRebaseCommits(path, b);
+      if (req !== loadReq) return;
       // Like `git rebase`, leave out changes the new base already has (they
       // would pick as empty and pause the rebase); the user can still pick them.
       rows = list.commits.map((c) => ({
@@ -98,19 +100,24 @@
       ontoNewBase = list.onto_new_base;
       loadedFor = b ?? "--root";
       if (list.commits.length === 0)
-        loadError = tr("rebase.noCommits", { base: b ?? tr("rebase.root"), head: headName });
+        loadError = tr("rebase.noCommits", { base: b ?? tr("rebase.root"), head: branch });
     } catch (err) {
+      if (req !== loadReq) return;
       rows = [];
       loadedFor = null;
       loadError = String(err);
     } finally {
-      loading = false;
+      if (req === loadReq) loading = false;
     }
+  }
+
+  function reload() {
+    if (dialog) load(dialog.path);
   }
 
   function close() {
     if (running) return;
-    interactiveRebaseDialog.set({ open: false, base: "" });
+    interactiveRebaseDialog.set(null);
   }
 
   function setAction(i: number, action: RebaseAction) {
@@ -226,8 +233,9 @@
   });
 
   async function start() {
-    const path = $activeRepoPath;
-    if (!path || running || rows.length === 0 || errors.length > 0) return;
+    if (!dialog || running || rows.length === 0 || errors.length > 0) return;
+    const { path } = dialog;
+    const branch = headName;
     const b = fromRoot ? null : base.trim();
     const items: RebaseTodoItem[] = rows.map((r) => ({
       oid: r.commit.oid,
@@ -239,7 +247,7 @@
       const res = await tauri.interactiveRebase(path, b, items, autostash);
       await refreshAll(path);
       await refreshOperation(path);
-      const st = $operationState;
+      const st = await readOperation(path);
       if (st && st.kind === "rebase") {
         const text =
           st.conflicts.length > 0
@@ -251,7 +259,7 @@
         running = false;
         close();
       } else if (res.success) {
-        toast("success", tr("rebase.rewrote", { branch: headName }));
+        toast("success", tr("rebase.rewrote", { branch }));
         running = false;
         close();
       } else {
@@ -267,9 +275,9 @@
   const busyOp = $derived($operationState !== null && $operationState.kind !== "none");
 </script>
 
-<Modal open={dialog.open} title={$t("rebase.interactiveTitle", { branch: headName })} onclose={close} width="min(820px, 94vw)">
+<Modal open={dialogVisible(dialog, $activeRepoPath)} title={$t("rebase.interactiveTitle", { branch: headName })} onclose={close} width="min(820px, 94vw)">
   <div class="irb">
-    <form class="base-row" onsubmit={(e) => { e.preventDefault(); load(); }}>
+    <form class="base-row" onsubmit={(e) => { e.preventDefault(); reload(); }}>
       <label class="base-label" for="irb-base">{$t("rebase.baseExclusive")}</label>
       <input
         id="irb-base"
@@ -281,7 +289,7 @@
         autocomplete="off"
       />
       <label class="check">
-        <input type="checkbox" bind:checked={fromRoot} onchange={() => load()} />
+        <input type="checkbox" bind:checked={fromRoot} onchange={reload} />
         {$t("rebase.fromRoot")}
       </label>
       <button type="submit" class="btn" disabled={loading} title={$t("rebase.loadCommits")}>

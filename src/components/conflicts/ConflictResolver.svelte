@@ -14,8 +14,10 @@
   import { ask } from "@tauri-apps/plugin-dialog";
   import { untrack } from "svelte";
   import {
-    conflictResolverFile,
+    conflictResolver,
+    dialogVisible,
     operationState,
+    readOperation,
     refreshOperation,
   } from "../../lib/stores/operation";
   import { activeRepoPath } from "../../lib/stores/repos";
@@ -37,7 +39,9 @@
 
   type Tab = "result" | "ours" | "theirs" | "base";
 
-  const file = $derived($conflictResolverFile);
+  const target = $derived($conflictResolver);
+  const file = $derived(target?.file ?? null);
+  const visible = $derived(dialogVisible(target, $activeRepoPath));
   const st = $derived($operationState);
   const conflictInfo = $derived(st?.conflicts.find((c) => c.path === file) ?? null);
 
@@ -103,9 +107,9 @@
   }
 
   $effect(() => {
-    const path = $activeRepoPath;
-    const f = file;
-    if (path && f) untrack(() => load(path, f));
+    if (!target) return;
+    const { path, file: f } = target;
+    untrack(() => load(path, f));
   });
 
   function currentText(): string {
@@ -165,25 +169,25 @@
 
   async function close() {
     if (!saving && !(await mayDiscard())) return;
-    conflictResolverFile.set(null);
+    conflictResolver.set(null);
   }
 
   async function afterResolved(path: string, resolvedFile: string) {
     await refreshAll(path);
     await refreshOperation(path);
-    const remaining = ($operationState?.conflicts ?? []).filter((c) => c.path !== resolvedFile);
+    const remaining = ((await readOperation(path))?.conflicts ?? []).filter((c) => c.path !== resolvedFile);
     dirty = false;
     if (remaining.length > 0) {
-      conflictResolverFile.set(remaining[0].path);
+      conflictResolver.set({ path, file: remaining[0].path });
     } else {
-      conflictResolverFile.set(null);
+      conflictResolver.set(null);
       toast("success", tr("conflicts.allResolvedContinue"));
     }
   }
 
   async function save(stage: boolean) {
-    const path = $activeRepoPath;
-    if (!path || !file || saving) return;
+    if (!target || saving) return;
+    const { path, file: f } = target;
     const text = currentText();
     if (stage && /^(<{7}|>{7})( |$)/m.test(text)) {
       const ok = await ask(tr("conflicts.markersConfirm"), {
@@ -193,7 +197,6 @@
       if (!ok) return;
     }
     saving = true;
-    const f = file;
     try {
       const res = await tauri.saveResolvedFile(path, f, text, stage);
       if (!res.success) {
@@ -215,10 +218,9 @@
   }
 
   async function takeSide(side: "ours" | "theirs") {
-    const path = $activeRepoPath;
-    if (!path || !file || saving) return;
-    const f = file;
-    if (!(await mayDiscard()) || file !== f || $activeRepoPath !== path) return;
+    if (!target || saving) return;
+    const { path, file: f } = target;
+    if (!(await mayDiscard()) || target?.path !== path || target.file !== f) return;
     saving = true;
     try {
       const res = await tauri.resolveTakeSide(path, [f], side);
@@ -235,10 +237,9 @@
   }
 
   async function mergeTool() {
-    const path = $activeRepoPath;
-    if (!path || !file || saving) return;
-    const f = file;
-    if (!(await mayDiscard()) || file !== f || $activeRepoPath !== path) return;
+    if (!target || saving) return;
+    const { path, file: f } = target;
+    if (!(await mayDiscard()) || target?.path !== path || target.file !== f) return;
     saving = true;
     toast("info", tr("conflicts.openingMergeTool", { file: f }));
     try {
@@ -246,7 +247,7 @@
       if (!res.success) toastError(tr("conflicts.mergeTool"), res.message);
       await refreshAll(path);
       await refreshOperation(path);
-      if (!($operationState?.conflicts ?? []).some((c) => c.path === f)) {
+      if (!((await readOperation(path))?.conflicts ?? []).some((c) => c.path === f)) {
         await afterResolved(path, f);
       } else {
         await load(path, f);
@@ -259,7 +260,7 @@
   }
 
   function onKeydown(e: KeyboardEvent) {
-    if (!file || editMode) return;
+    if (!visible || editMode) return;
     if (e.altKey && e.key === "ArrowDown") {
       e.preventDefault();
       goTo(current + 1);
@@ -293,7 +294,7 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<Modal open={file !== null} title={$t("conflicts.resolveTitle", { file: file ?? "" })} onclose={close} width="min(1200px, 94vw)">
+<Modal open={visible} title={$t("conflicts.resolveTitle", { file: file ?? "" })} onclose={close} width="min(1200px, 94vw)">
   <div class="resolver">
     <div class="toolbar">
       <div class="tabs" role="tablist">

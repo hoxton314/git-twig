@@ -27,9 +27,8 @@ export function requestBranchList(kind: BranchListRequestKind) {
   branchListRequest.set({ kind, seq: ++seq });
 }
 
-export async function loadRemotes(path?: string) {
-  const p = path ?? get(activeRepoPath);
-  if (!p) return;
+/** Reload the remotes of `p` (shown only while it is the active repo). */
+export async function loadRemotes(p: string) {
   try {
     const list = await tauri.listRemotes(p);
     if (get(activeRepoPath) === p) remotes.set(list);
@@ -50,5 +49,6 @@ activeRepoPath.subscribe((p) => {
   if (p) loadRemotes(p);
 });
 branches.subscribe((list) => {
-  if (list.length > 0) loadRemotes();
+  const p = get(activeRepoPath);
+  if (p && list.length > 0) loadRemotes(p);
 });

@@ -1,7 +1,6 @@
 /** Bisect actions for the graph menu, the operation banner and the palette. */
 import { get } from "svelte/store";
 import * as tauri from "./tauri";
-import { activeRepoPath } from "./stores/repos";
 import { refreshAll } from "./stores/graph";
 import { bisectState, operationBusy, refreshOperation } from "./stores/operation";
 import { toast, toastError } from "./stores/toasts";
@@ -29,9 +28,8 @@ export function bisectProgress(info: BisectInfo): string {
   return tr("bisect.candidatesLeft", { count: left, steps });
 }
 
-async function run(label: string, op: (path: string) => Promise<CommandResult>) {
-  const path = get(activeRepoPath);
-  if (!path || get(operationBusy)) return;
+async function run(path: string, label: string, op: (path: string) => Promise<CommandResult>) {
+  if (get(operationBusy)) return;
   operationBusy.set(label);
   try {
     const res = await op(path);
@@ -58,8 +56,8 @@ async function run(label: string, op: (path: string) => Promise<CommandResult>) 
 
 const VERDICT_LABELS = { good: "bisect.markGood", bad: "bisect.markBad", skip: "bisect.markSkip" } as const;
 
-export const startBisect = (bad: string | null, good: string | null) =>
-  run(tr("bisect.start"), (p) => tauri.bisectStart(p, bad, good));
+export const startBisect = (path: string, bad: string | null, good: string | null) =>
+  run(path, tr("bisect.start"), (p) => tauri.bisectStart(p, bad, good));
 
-export const markBisect = (verdict: "good" | "bad" | "skip", rev?: string) =>
-  run(tr(VERDICT_LABELS[verdict]), (p) => tauri.bisectMark(p, verdict, rev));
+export const markBisect = (path: string, verdict: "good" | "bad" | "skip", rev: string | null) =>
+  run(path, tr(VERDICT_LABELS[verdict]), (p) => tauri.bisectMark(p, verdict, rev ?? undefined));

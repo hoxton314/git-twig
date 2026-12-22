@@ -13,15 +13,10 @@ export const lfsError = writable<string | null>(null);
 
 let gen = 0;
 
-export async function refreshLfsStatus(path?: string): Promise<void> {
-  const p = path ?? get(activeRepoPath);
+export async function refreshLfsStatus(p: string): Promise<void> {
   // Not for a background tab: it would cancel the visible repo's load.
   if (p !== get(activeRepoPath)) return;
   const my = ++gen;
-  if (!p) {
-    lfsStatus.set(null);
-    return;
-  }
   try {
     const st = await tauri.getLfsStatus(p);
     if (my === gen && get(activeRepoPath) === p) {
@@ -43,7 +38,8 @@ activeRepoPath.subscribe((p) => {
   lfsPanelOpen.set(false);
   lfsStatus.set(null);
   lfsError.set(null);
-  void refreshLfsStatus(p ?? undefined);
+  gen++;
+  if (p) void refreshLfsStatus(p);
 });
 
 /** What `git lfs prune --dry-run` would delete ("N files would be pruned (size)"). */

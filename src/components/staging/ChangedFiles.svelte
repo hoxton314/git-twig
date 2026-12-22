@@ -102,14 +102,14 @@
       if (!ok) return;
     }
     const paths = files.map((f) => f.path);
-    await runWrite(() => tauri.stageFiles(path, paths), tr("staging.stageFailed"));
+    await runWrite(path, () => tauri.stageFiles(path, paths), tr("staging.stageFailed"));
   }
 
   async function unstage(files: FileStatus[]) {
     if (!repoPath || files.length === 0) return;
     const path = repoPath;
     const paths = files.map((f) => f.path);
-    await runWrite(() => tauri.unstageFiles(path, paths), tr("staging.unstageFailed"));
+    await runWrite(path, () => tauri.unstageFiles(path, paths), tr("staging.unstageFailed"));
   }
 
   async function discard(files: FileStatus[]) {
@@ -133,7 +133,7 @@
           : tr("staging.discardFilesConfirm", { count: tracked.length });
     }
     if (!(await confirmDestructive(text, tr("staging.discardTitle")))) return;
-    await runWrite(() => tauri.discardFiles(path, tracked, untracked), tr("staging.discardFailed"));
+    await runWrite(path, () => tauri.discardFiles(path, tracked, untracked), tr("staging.discardFailed"));
   }
 
   const unstagedActions: RowAction[] = $derived([
@@ -267,7 +267,7 @@
       items.push({ label: tr("staging.menuUnstage"), action: () => unstage([file]) });
     }
     if (file.status === "conflicted") {
-      items.push({ label: tr("staging.menuResolveConflict"), action: () => openConflictResolver(file.path) });
+      items.push({ label: tr("staging.menuResolveConflict"), action: () => { if (repoPath) openConflictResolver(repoPath, file.path); } });
     }
     items.push({ separator: true });
     // New files have no history yet.

@@ -184,10 +184,11 @@
   }
 
   async function checkout(pr: PrSummary) {
-    if (!repoPath || !remoteName) return;
+    const path = repoPath;
+    if (!path || !remoteName) return;
     try {
-      const res = await tauri.hostingCheckoutPr(repoPath, remoteName, pr.number);
-      refreshAll(repoPath);
+      const res = await tauri.hostingCheckoutPr(path, remoteName, pr.number);
+      refreshAll(path);
       toast(res.success ? "success" : "error", res.message, { title: `${sign}${pr.number}` });
     } catch (err) {
       toastError(tr("prs.checkoutFailed"), err);

@@ -126,10 +126,11 @@
   );
 
   async function handleStashPush() {
-    if (!repoPath || busy) return;
+    const path = repoPath;
+    if (!path || busy) return;
     loading = true;
     try {
-      const result = await tauri.stashPushExt(repoPath, {
+      const result = await tauri.stashPushExt(path, {
         message: stashMessage.trim() || undefined,
         files: onlyFiles.map((f) => f.replace(/\/$/, "")),
         keepIndex,
@@ -144,7 +145,7 @@
         } else {
           toast("success", n > 0 ? tr("stash.stashedFiles", { count: n }) : tr("stash.stashed"));
         }
-        await refreshAll();
+        await refreshAll(path);
       } else {
         toast("error", result.message.trim(), { title: tr("stash.failed") });
       }
@@ -156,7 +157,8 @@
   }
 
   async function act(action: "apply" | "pop" | "drop", s: StashDetail) {
-    if (!repoPath || busy) return;
+    const path = repoPath;
+    if (!path || busy) return;
     if (action === "drop" && $settings.confirm_destructive_ops) {
       const ok = await ask(tr("stash.dropConfirm", { message: s.message }), {
         title: tr("stash.dropTitle"),
@@ -167,9 +169,9 @@
     actionOid = s.oid;
     const title = tr(action === "pop" ? "stash.popFailed" : action === "apply" ? "stash.applyFailed" : "stash.dropFailed");
     try {
-      const result = await tauri.stashAct(repoPath, s.oid, action);
+      const result = await tauri.stashAct(path, s.oid, action);
       // Refresh regardless: a conflicting pop/apply still changes the tree.
-      await refreshAll();
+      await refreshAll(path);
       if (!result.success) {
         toast("error", result.message.trim(), { title });
       } else {
@@ -186,16 +188,17 @@
   async function submitPrompt(e?: Event) {
     e?.preventDefault();
     const p = prompt;
-    if (!p || !repoPath || busy) return;
+    const path = repoPath;
+    if (!p || !path || busy) return;
     const value = p.value.trim();
     if (!value) return;
     actionOid = p.stash.oid;
     try {
       const result =
         p.kind === "rename"
-          ? await tauri.stashRename(repoPath, p.stash.oid, value)
-          : await tauri.stashBranch(repoPath, p.stash.oid, value);
-      await refreshAll();
+          ? await tauri.stashRename(path, p.stash.oid, value)
+          : await tauri.stashBranch(path, p.stash.oid, value);
+      await refreshAll(path);
       if (result.success) {
         prompt = null;
         if (p.kind === "branch") viewing = null;

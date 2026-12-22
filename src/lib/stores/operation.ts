@@ -2,15 +2,15 @@
  * In-progress operation state (merge / rebase / cherry-pick / revert),
  * conflict resolution and history-rewriting actions (rebase, force push).
  *
- * Other components can open the dialogs via `openRebaseDialog(target)` /
- * `openInteractiveRebase(base)` / `openConflictResolver(file)`, and run the
- * operations via `continueOperation()` / `abortOperation()` / `forcePush()`.
+ * Every action takes the repository it works on. The dialogs remember theirs
+ * too: they are hidden while another tab is active (see `dialogVisible`), so
+ * what the user picked or typed can only ever reach the right repository.
  */
-import { writable, get } from "svelte/store";
+import { writable, get, type Writable } from "svelte/store";
 import { ask } from "@tauri-apps/plugin-dialog";
 import type { BisectInfo, RepoOperationState } from "../types/git";
 import * as tauri from "../tauri";
-import { activeRepoPath } from "./repos";
+import { activeRepoPath, openRepos } from "./repos";
 import { workingStatus, refreshAll } from "./graph";
 import { settings } from "./settings";
 import { toast, toastError } from "./toasts";
@@ -27,17 +27,11 @@ export const operationBusy = writable<string | null>(null);
 
 let opGen = 0;
 
-/** Reload the operation state for the active repo. */
-export async function refreshOperation(path?: string) {
-  const p = path ?? get(activeRepoPath);
+/** Reload the operation state of `p` (shown only while it is the active repo). */
+export async function refreshOperation(p: string) {
   // Not for a background tab: it would cancel the visible repo's load.
   if (p !== get(activeRepoPath)) return;
   const gen = ++opGen;
-  if (!p) {
-    operationState.set(null);
-    bisectState.set(null);
-    return;
-  }
   try {
     const st = await tauri.getOperationState(p);
     const bisect = st.kind === "bisect" ? await tauri.getBisectState(p).catch(() => null) : null;
@@ -57,8 +51,28 @@ export async function refreshOperation(path?: string) {
 // Every status refresh (after writes, on focus, on repo switch) also
 // refreshes the operation state, so the banner follows the repo.
 workingStatus.subscribe(() => {
-  refreshOperation();
+  const p = get(activeRepoPath);
+  if (p) refreshOperation(p);
 });
+
+// Never show (or act on) the previous repo's operation in the new tab.
+let lastPath: string | null = null;
+activeRepoPath.subscribe((p) => {
+  if (p === lastPath) return;
+  lastPath = p;
+  opGen++;
+  operationState.set(null);
+  bisectState.set(null);
+  if (p) refreshOperation(p);
+});
+
+/**
+ * Operation state of `path`, also when its tab is in the background. Use this
+ * after an `await`: the `operationState` store follows the active tab.
+ */
+export function readOperation(path: string): Promise<RepoOperationState | null> {
+  return tauri.getOperationState(path).catch(() => null);
+}
 
 export function operationLabel(kind: string): string {
   switch (kind) {
@@ -85,23 +99,21 @@ async function confirmDestructive(text: string, title: string): Promise<boolean>
 }
 
 /**
- * Run an operation command in `path`, toast the result and refresh. Callers
- * take `path` before any dialog: the active tab may change while it is open.
+ * Run an operation command in `path`, toast the result and refresh.
  */
 async function runOp(
-  path: string | null,
+  path: string,
   label: string,
   op: (path: string) => Promise<{ success: boolean; message: string }>,
   successMsg: string,
 ): Promise<boolean> {
-  if (!path || get(operationBusy)) return false;
+  if (get(operationBusy)) return false;
   operationBusy.set(label);
   try {
     const res = await op(path);
     await refreshAll(path);
     await refreshOperation(path);
-    // Read for this repo: the store follows the active tab.
-    const st = await tauri.getOperationState(path).catch(() => null);
+    const st = await readOperation(path);
     if (res.success) {
       if (st && st.kind !== "none") {
         // e.g. the rebase continued and stopped at the next conflict/edit.
@@ -136,18 +148,15 @@ async function runOp(
 
 // ── Continue / abort / skip ──────────────────────────────────────────
 
-/** Continue dialog: open with the prepared commit message. */
-export const continueDialog = writable<{ open: boolean; message: string }>({
-  open: false,
-  message: "",
-});
+/** Continue dialog: opens with the prepared commit message. */
+export const continueDialog = writable<{ path: string; message: string } | null>(null);
 
 /**
  * Continue the operation. Opens the commit message dialog when git is about
  * to create a commit from a prepared message (merge, cherry-pick, revert, a
  * resolved rebase conflict); otherwise continues right away.
  */
-export function requestContinue() {
+export function requestContinue(path: string) {
   const st = get(operationState);
   if (!st || st.kind === "none") return;
   if (st.conflicts.length > 0) {
@@ -162,25 +171,24 @@ export function requestContinue() {
     st.kind === "revert" ||
     (st.kind === "rebase" && !st.stopped_for_edit && st.message !== null);
   if (needsMessage) {
-    continueDialog.set({ open: true, message: st.message ?? "" });
+    continueDialog.set({ path, message: st.message ?? "" });
   } else {
-    continueOperation(null);
+    continueOperation(path, null);
   }
 }
 
-export function continueOperation(message: string | null): Promise<boolean> {
+export function continueOperation(path: string, message: string | null): Promise<boolean> {
   const st = get(operationState);
   const label = tr("operation.continue", { name: operationLabel(st?.kind ?? "").toLowerCase() });
   return runOp(
-    get(activeRepoPath),
+    path,
     label,
     (p) => tauri.continueOperation(p, message),
     tr("operation.completed", { name: operationLabel(st?.kind ?? "") }),
   );
 }
 
-export async function abortOperation(): Promise<boolean> {
-  const path = get(activeRepoPath);
+export async function abortOperation(path: string): Promise<boolean> {
   const st = get(operationState);
   if (!st || st.kind === "none") return false;
   if (st.kind === "bisect") {
@@ -202,8 +210,7 @@ export async function abortOperation(): Promise<boolean> {
   );
 }
 
-export async function skipOperation(): Promise<boolean> {
-  const path = get(activeRepoPath);
+export async function skipOperation(path: string): Promise<boolean> {
   const st = get(operationState);
   if (!st || !st.can_skip) return false;
   const ok = await confirmDestructive(
@@ -224,50 +231,57 @@ export async function skipOperation(): Promise<boolean> {
 // ── Conflicts ────────────────────────────────────────────────────────
 
 /** File shown in the conflict resolver dialog (null = closed). */
-export const conflictResolverFile = writable<string | null>(null);
+export const conflictResolver = writable<{ path: string; file: string } | null>(null);
 
-export function openConflictResolver(file?: string) {
+export function openConflictResolver(path: string, file: string | null) {
   const st = get(operationState);
   const target = file ?? st?.conflicts[0]?.path ?? null;
   if (!target) {
     toast("info", tr("operation.noConflictedFiles"));
     return;
   }
-  conflictResolverFile.set(target);
+  conflictResolver.set({ path, file: target });
 }
 
 // ── Rebase ───────────────────────────────────────────────────────────
 
 /** Rebase-onto dialog (target prefilled when opened from a branch/commit). */
-export const rebaseDialog = writable<{ open: boolean; target: string }>({
-  open: false,
-  target: "",
-});
+export const rebaseDialog = writable<{ path: string; target: string } | null>(null);
 
 /** Open "Rebase current branch onto…", optionally prefilled. */
-export function openRebaseDialog(target = "") {
-  if (!get(activeRepoPath)) return;
-  rebaseDialog.set({ open: true, target });
+export function openRebaseDialog(path: string, target: string) {
+  rebaseDialog.set({ path, target });
 }
 
 /**
  * Interactive rebase dialog. `base` is exclusive, like `git rebase -i <base>`
  * (pass `${oid}^` to include `oid` itself); `null` means from the root.
  */
-export const interactiveRebaseDialog = writable<{ open: boolean; base: string | null }>({
-  open: false,
-  base: "",
-});
+export const interactiveRebaseDialog = writable<{ path: string; base: string | null } | null>(null);
 
-export function openInteractiveRebase(base: string | null = "") {
-  if (!get(activeRepoPath)) return;
-  interactiveRebaseDialog.set({ open: true, base });
+export function openInteractiveRebase(path: string, base: string | null) {
+  interactiveRebaseDialog.set({ path, base });
 }
 
-/** Rebase the current branch onto `target` (no dialog). */
-export async function rebaseOnto(target: string, autostash = true): Promise<boolean> {
+/** Whether a dialog opened for a repository shows: its tab is the active one. */
+export function dialogVisible(dialog: { path: string } | null, active: string | null): boolean {
+  return dialog !== null && dialog.path === active;
+}
+
+// A closed tab takes its dialogs with it.
+openRepos.subscribe((repos) => {
+  for (const dialog of [continueDialog, conflictResolver, rebaseDialog, interactiveRebaseDialog] as Writable<{
+    path: string;
+  } | null>[]) {
+    const d = get(dialog);
+    if (d && !repos.has(d.path)) dialog.set(null);
+  }
+});
+
+/** Rebase the current branch of `path` onto `target` (no dialog). */
+export async function rebaseOnto(path: string, target: string, autostash: boolean): Promise<boolean> {
   return runOp(
-    get(activeRepoPath),
+    path,
     tr("operation.rebase"),
     (p) => tauri.rebaseOnto(p, target, autostash),
     tr("operation.rebasedOnto", { target }),
@@ -276,10 +290,8 @@ export async function rebaseOnto(target: string, autostash = true): Promise<bool
 
 // ── Force push ───────────────────────────────────────────────────────
 
-/** Force push the current branch with `--force-with-lease` (confirmed). */
-export async function forcePush(): Promise<boolean> {
-  const path = get(activeRepoPath);
-  if (!path) return false;
+/** Force push the current branch of `path` with `--force-with-lease` (confirmed). */
+export async function forcePush(path: string): Promise<boolean> {
   let branch: string | null = null;
   try {
     branch = (await tauri.getRepoInfo(path)).head_name;

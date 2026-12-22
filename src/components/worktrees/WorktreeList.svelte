@@ -38,7 +38,8 @@
   }
 
   async function remove(w: WorktreeInfo) {
-    if (!repoPath || busy) return;
+    const path = repoPath;
+    if (!path || busy) return;
     if ($settings.confirm_destructive_ops) {
       const ok = await ask(tr("worktrees.removeConfirm", { name: label(w), path: w.path }), {
         title: tr("worktrees.removeTitle"),
@@ -48,14 +49,14 @@
     }
     busy = true;
     try {
-      let res = await tauri.worktreeRemove(repoPath, w.path, false);
+      let res = await tauri.worktreeRemove(path, w.path, false);
       if (res.has_changes) {
         const force = await ask(
           tr("worktrees.discardConfirm", { details: res.message.trim() }),
           { title: tr("worktrees.discardTitle"), kind: "warning" },
         );
         if (!force) return;
-        res = await tauri.worktreeRemove(repoPath, w.path, true);
+        res = await tauri.worktreeRemove(path, w.path, true);
       }
       if (res.success) {
         toast("success", tr("worktrees.removed", { name: tail(w.path) }));
@@ -68,21 +69,22 @@
       toastError(tr("worktrees.removeFailed"), err);
     } finally {
       busy = false;
-      await refreshRepoTools(repoPath);
-      refreshAll(repoPath);
+      await refreshRepoTools(path);
+      refreshAll(path);
     }
   }
 
   async function prune() {
-    if (!repoPath) return;
+    const path = repoPath;
+    if (!path) return;
     try {
-      const res = await tauri.worktreePrune(repoPath);
+      const res = await tauri.worktreePrune(path);
       if (res.success) toast("success", tr("worktrees.pruned"));
       else toast("error", res.message.trim(), { title: tr("worktrees.pruneFailed") });
     } catch (err) {
       toastError(tr("worktrees.pruneFailed"), err);
     } finally {
-      refreshRepoTools(repoPath);
+      refreshRepoTools(path);
     }
   }
 

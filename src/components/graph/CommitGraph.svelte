@@ -312,11 +312,14 @@
     if (!path) return false;
     await ensureGraphLoaded(index + 1);
     if (get(activeRepoPath) !== path) return false;
+    // active-repo-ok: checked above
     let list = get(commitGraph)?.entries ?? [];
     let at = list[index]?.commit.oid === oid ? index : list.findIndex((e) => e.commit.oid === oid);
     if (at < 0) {
       // History moved since the index was computed: reload and look again.
       await loadGraph(path, index + 1);
+      if (get(activeRepoPath) !== path) return false;
+      // active-repo-ok: checked above
       list = get(commitGraph)?.entries ?? [];
       at = list.findIndex((e) => e.commit.oid === oid);
     }

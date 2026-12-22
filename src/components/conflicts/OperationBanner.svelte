@@ -35,6 +35,7 @@
   import { parseConflicts } from "../../lib/conflictMarkers";
   import { t, tr, type MessageKey } from "../../lib/i18n";
 
+  const repoPath = $derived($activeRepoPath);
   const st = $derived($operationState);
   const busy = $derived($operationBusy);
   const conflicts = $derived(st?.conflicts ?? []);
@@ -169,11 +170,15 @@
     );
   }
 
+  function resolve(file: string) {
+    if (repoPath) openConflictResolver(repoPath, file);
+  }
+
   function menuItems(file: ConflictFile): MenuItem[] {
     const ours = st?.ours_label ?? $t("conflicts.oursLower");
     const theirs = st?.theirs_label ?? $t("conflicts.theirsLower");
     return [
-      { label: $t("conflicts.resolveInEditor"), action: () => openConflictResolver(file.path) },
+      { label: $t("conflicts.resolveInEditor"), action: () => resolve(file.path) },
       { separator: true },
       {
         label: $t(file.has_ours ? "conflicts.takeSide" : "conflicts.takeSideDelete", { side: ours }),
@@ -193,7 +198,7 @@
     if (e.target !== e.currentTarget) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      openConflictResolver(file.path);
+      resolve(file.path);
     }
   }
 </script>
@@ -224,13 +229,13 @@
               {$t("conflicts.showCommit")}
             </button>
           {:else if bisectTesting}
-            <button class="op-btn" onclick={() => markBisect("good")} disabled={!!busy} title={$t("conflicts.bisectMarkTitle", { term: bisect.term_good })}>
+            <button class="op-btn" onclick={() => repoPath && markBisect(repoPath, "good", null)} disabled={!!busy} title={$t("conflicts.bisectMarkTitle", { term: bisect.term_good })}>
               <CheckCircle2 size={12} /> {bisect.term_good === "good" ? $t("conflicts.good") : bisect.term_good}
             </button>
-            <button class="op-btn" onclick={() => markBisect("bad")} disabled={!!busy} title={$t("conflicts.bisectMarkTitle", { term: bisect.term_bad })}>
+            <button class="op-btn" onclick={() => repoPath && markBisect(repoPath, "bad", null)} disabled={!!busy} title={$t("conflicts.bisectMarkTitle", { term: bisect.term_bad })}>
               <AlertTriangle size={12} /> {bisect.term_bad === "bad" ? $t("conflicts.bad") : bisect.term_bad}
             </button>
-            <button class="op-btn" onclick={() => markBisect("skip")} disabled={!!busy} title={$t("conflicts.bisectSkipTitle")}>
+            <button class="op-btn" onclick={() => repoPath && markBisect(repoPath, "skip", null)} disabled={!!busy} title={$t("conflicts.bisectSkipTitle")}>
               <SkipForward size={12} /> {$t("conflicts.skip")}
             </button>
           {/if}
@@ -239,7 +244,7 @@
           {#if st.kind !== "bisect"}
             <button
               class="op-btn primary"
-              onclick={requestContinue}
+              onclick={() => repoPath && requestContinue(repoPath)}
               disabled={!!busy || conflicts.length > 0}
               title={conflicts.length > 0 ? $t("conflicts.resolveAllFirst") : $t("conflicts.continue")}
             >
@@ -247,13 +252,13 @@
             </button>
           {/if}
           {#if st.can_skip}
-            <button class="op-btn" onclick={skipOperation} disabled={!!busy} title={$t("conflicts.skipCurrent")}>
+            <button class="op-btn" onclick={() => repoPath && skipOperation(repoPath)} disabled={!!busy} title={$t("conflicts.skipCurrent")}>
               <SkipForward size={12} /> {$t("conflicts.skip")}
             </button>
           {/if}
           <button
             class="op-btn danger"
-            onclick={abortOperation}
+            onclick={() => repoPath && abortOperation(repoPath)}
             disabled={!!busy}
             title={st.kind === "bisect" ? $t("conflicts.endBisectTitle") : $t("conflicts.abortTitle")}
           >
@@ -295,7 +300,7 @@
                 class="conflict-row"
                 role="button"
                 tabindex="0"
-                onclick={() => openConflictResolver(file.path)}
+                onclick={() => resolve(file.path)}
                 onkeydown={(e) => onRowKey(e, file)}
                 oncontextmenu={(e) => {
                   e.preventDefault();
