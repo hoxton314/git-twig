@@ -32,7 +32,7 @@
   }
 
   function onNotesClick(e: MouseEvent) {
-    const a = (e.target as HTMLElement | null)?.closest?.("a[data-external]") as HTMLAnchorElement | null;
+    const a = (e.target as HTMLElement | null)?.closest?.("a") as HTMLAnchorElement | null;
     if (!a) return;
     e.preventDefault();
     const href = a.getAttribute("href") ?? "";

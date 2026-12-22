@@ -1,7 +1,7 @@
 use tauri::State;
 
 use crate::error::TwigError;
-use crate::git::{reader, writer};
+use crate::git::{branch_ops, reader, writer};
 use crate::state::AppState;
 // Hosting integrations: HTTPS token auth for network commands
 use crate::hosting::net_auth::with_network_auth;
@@ -72,6 +72,16 @@ pub async fn rename_branch(
     Ok(output.into())
 }
 
+/// Result of [`delete_branch`].
+#[derive(Debug, serde::Serialize)]
+pub struct DeleteBranchResult {
+    #[serde(flatten)]
+    pub result: CommandResult,
+    /// Refused because the branch has unmerged commits; `force` deletes it.
+    /// Checked in the repository, not in git's (translated) message.
+    pub not_merged: bool,
+}
+
 /// Delete a local branch.
 #[tauri::command]
 pub async fn delete_branch(
@@ -79,11 +89,13 @@ pub async fn delete_branch(
     path: String,
     branch_name: String,
     force: bool,
-) -> Result<CommandResult, TwigError> {
+) -> Result<DeleteBranchResult, TwigError> {
     let repo_path = state.repo_path(&path)?;
 
     let output = writer::delete_branch(&repo_path, &branch_name, force).await?;
-    Ok(output.into())
+    let not_merged =
+        !output.success && !force && branch_ops::is_unmerged(&repo_path, &branch_name).await?;
+    Ok(DeleteBranchResult { result: output.into(), not_merged })
 }
 
 /// Delete a branch on a remote. `branch_name` excludes the remote prefix.
@@ -101,7 +113,7 @@ pub async fn delete_remote_branch(
     Ok(output.into())
 }
 
-/// Push a branch to a remote.
+/// Push a branch to `remote`, or to the remote git would use for it.
 #[tauri::command]
 pub async fn push_branch(
     app: tauri::AppHandle,
@@ -129,8 +141,13 @@ pub async fn push_branch(
 
     let repo_path = state.repo_path(&path)?;
 
-    let remote_name = remote.as_deref().unwrap_or("origin");
-    let output = with_network_auth(&app, &repo_path, writer::push_branch(&repo_path, remote_name, &branch_name, set_upstream)).await?;
+    let output = with_network_auth(&app, &repo_path, async {
+        match remote.as_deref() {
+            Some(r) => writer::push_branch(&repo_path, r, &branch_name, set_upstream).await,
+            None => branch_ops::push_current_branch(&repo_path, &branch_name, set_upstream).await,
+        }
+    })
+    .await?;
     Ok(output.into())
 }
 
@@ -162,7 +179,7 @@ pub async fn fetch_all(
         message: if output.success {
             format!("Fetched successfully\n{}", output.stdout)
         } else {
-            output.stderr
+            output.failure_message()
         },
     })
 }

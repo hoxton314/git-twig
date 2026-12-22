@@ -19,9 +19,11 @@
     repoPath: string;
     remote: HostedRemote;
     summary: PrSummary;
+    /** Changes when the user asks for a refresh. */
+    refreshCount?: number;
   }
 
-  let { repoPath, remote, summary }: Props = $props();
+  let { repoPath, remote, summary, refreshCount = 0 }: Props = $props();
 
   type Tab = "description" | "files" | "checks";
   let tab = $state<Tab>("description");
@@ -48,12 +50,28 @@
     untrack(() => reset());
   });
 
+  let seenRefresh = untrack(() => refreshCount);
+  $effect(() => {
+    if (refreshCount === seenRefresh) return;
+    seenRefresh = refreshCount;
+    untrack(() => {
+      seq++;
+      detailError = "";
+      files = null;
+      loadingFiles = false;
+      loadDetail();
+      if (tab === "files") loadFiles();
+    });
+  });
+
   function reset() {
     seq++;
     detail = null;
     detailError = "";
     files = null;
     filesError = "";
+    // The request for the previous PR no longer clears it (see `seq`).
+    loadingFiles = false;
     collapsed = new Set();
     tab = "description";
     loadDetail();

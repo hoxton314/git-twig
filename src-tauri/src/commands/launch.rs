@@ -184,7 +184,9 @@ fn spawn(args: &[String], cwd: &Path) -> Result<(), TwigError> {
     let exe = find_program(prog, cwd).ok_or_else(|| {
         TwigError::Config(format!("'{prog}' was not found. Set the command in Settings > Editor & Diff."))
     })?;
-    let mut child = tokio::process::Command::new(exe)
+    let mut cmd = std::process::Command::new(exe);
+    crate::process::use_host_env(&mut cmd);
+    let mut child = tokio::process::Command::from(cmd)
         .args(rest)
         .current_dir(cwd)
         .stdin(std::process::Stdio::null())

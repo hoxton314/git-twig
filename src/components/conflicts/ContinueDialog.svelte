@@ -32,9 +32,12 @@
 
   async function submit() {
     if (!message.trim() || $operationBusy) return;
-    const msg = message;
-    close();
-    await continueOperation(msg);
+    // A merge that fails (a hook said no) stays open, or the edited message
+    // would be lost; git keeps it itself for the other operations.
+    const keepOnFailure = kind === "merge";
+    if (!keepOnFailure) close();
+    const ok = await continueOperation(message);
+    if (ok && keepOnFailure) close();
   }
 
   function onKeydown(e: KeyboardEvent) {

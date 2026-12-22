@@ -365,13 +365,80 @@ pub async fn load_settings(app: tauri::AppHandle) -> Result<AppSettings, TwigErr
     // One-time move of a plaintext token into the OS keyring. On failure the
     // file is left untouched (and `save_settings` keeps the token) so it is
     // not lost; `github::get_token` falls back to it.
-    if let Some(token) = settings.legacy_github_token.take().filter(|t| !t.is_empty()) {
-        match credentials::set_github_token(Some(token)).await {
-            Ok(()) => write_atomic(&file, &serde_json::to_string_pretty(&settings)?, true)?,
+    let legacy = settings.legacy_github_token.take().filter(|t| !t.is_empty());
+    if legacy.is_some() || !tokens_are_per_host(&json) {
+        let host = crate::hosting::config::HostingConfig::from_settings(&settings).github.host;
+        match migrate_github_token(&host, legacy, tokens_are_per_host(&json)).await {
+            // Not fatal: a read-only settings file still loads.
+            Ok(()) => {
+                if let Err(e) = write_atomic(&file, &settings_json(&settings, None, true)?, true) {
+                    log::warn!("could not update {}: {e}", file.display());
+                }
+            }
             Err(e) => log::warn!("could not migrate GitHub token to the OS keyring: {e}"),
         }
     }
     Ok(settings)
+}
+
+/// Marker in `settings.json`: GitHub tokens in the keyring are per host.
+/// Without it, the token stored for github.com may be an Enterprise one.
+const PER_HOST_KEY: &str = "github_tokens_per_host";
+
+fn tokens_are_per_host(json: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(json)
+        .ok()
+        .and_then(|v| v.get(PER_HOST_KEY)?.as_bool())
+        .unwrap_or(false)
+}
+
+/// Contents of `settings.json`: the settings plus what the UI doesn't see.
+fn settings_json(
+    settings: &AppSettings,
+    legacy_token: Option<String>,
+    per_host: bool,
+) -> Result<String, TwigError> {
+    let mut value = serde_json::to_value(settings)?;
+    if let Some(obj) = value.as_object_mut() {
+        if let Some(token) = legacy_token {
+            obj.insert("github_token".into(), token.into());
+        }
+        if per_host {
+            obj.insert(PER_HOST_KEY.into(), true.into());
+        }
+    }
+    Ok(serde_json::to_string_pretty(&value)?)
+}
+
+async fn migrate_github_token(host: &str, legacy: Option<String>, per_host: bool) -> Result<(), TwigError> {
+    if !per_host {
+        credentials::move_github_token_to(host).await?;
+    }
+    if let Some(token) = legacy {
+        // A token saved since a failed migration is newer than the file's.
+        if credentials::get_github_token(host).await?.is_none() {
+            credentials::set_github_token(host, Some(token)).await?;
+        }
+    }
+    Ok(())
+}
+
+/// Store (or with `None`/empty, remove) the token for the configured GitHub
+/// host. Also drops an unmigrated plaintext token, which would otherwise
+/// come back in place of the one just set or cleared.
+pub(crate) async fn store_github_token(
+    app: &tauri::AppHandle,
+    token: Option<String>,
+) -> Result<(), TwigError> {
+    let host = crate::hosting::config::load(app).github.host;
+    credentials::set_github_token(&host, token.map(|t| t.trim().to_string())).await?;
+    if read_legacy_token(app).is_some() {
+        let file = settings_file(app)?;
+        let json = fs::read_to_string(&file)?;
+        let settings = serde_json::from_str::<AppSettings>(&json)?;
+        write_atomic(&file, &settings_json(&settings, None, tokens_are_per_host(&json))?, true)?;
+    }
+    Ok(())
 }
 
 /// Current settings from disk (defaults when missing or unreadable).
@@ -400,12 +467,10 @@ pub async fn save_settings(
     settings: AppSettings,
 ) -> Result<(), TwigError> {
     let file = settings_file(&app)?;
-    let mut value = serde_json::to_value(&settings)?;
-    // Keep an unmigrated legacy token rather than silently dropping it.
-    if let (Some(token), Some(obj)) = (read_legacy_token(&app), value.as_object_mut()) {
-        obj.insert("github_token".into(), token.into());
-    }
-    let json = serde_json::to_string_pretty(&value)?;
+    // Keep an unmigrated legacy token rather than silently dropping it. A
+    // first start has nothing to migrate.
+    let per_host = !file.exists() || fs::read_to_string(&file).is_ok_and(|j| tokens_are_per_host(&j));
+    let json = settings_json(&settings, read_legacy_token(&app), per_host)?;
     // Owner-only: older files may still hold a plaintext token.
     write_atomic(&file, &json, true)?;
     Ok(())

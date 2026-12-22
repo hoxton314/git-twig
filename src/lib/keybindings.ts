@@ -280,6 +280,9 @@ function rebuildParsedBindings() {
   }
 }
 
+/** Actions that a held-down shortcut may repeat; the rest run once per press. */
+const REPEATABLE = new Set(["next_tab", "prev_tab", "move_tab_left", "move_tab_right", "diff_next_hunk", "diff_prev_hunk"]);
+
 function handleKeydown(e: KeyboardEvent) {
   // Ignore IME composition and events another handler already consumed.
   if (e.isComposing || e.defaultPrevented) return;
@@ -298,7 +301,7 @@ function handleKeydown(e: KeyboardEvent) {
       const handler = handlers.get(action.id);
       if (binding && handler && matchesEvent(binding, e)) {
         e.preventDefault();
-        handler();
+        if (!e.repeat) handler();
         return;
       }
     }
@@ -311,7 +314,7 @@ function handleKeydown(e: KeyboardEvent) {
     const handler = handlers.get(actionId);
     if (handler && matchesEvent(parsed, e)) {
       e.preventDefault();
-      handler();
+      if (!e.repeat || REPEATABLE.has(actionId)) handler();
       return;
     }
   }

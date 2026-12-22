@@ -16,9 +16,11 @@ pub struct GitConfig {
     pub lfs_installed: bool,
 }
 
+// Reads pass `--includes`: with `--global`, git ignores `[include]`d files by
+// default, and a page showing their settings as unset would then write that.
 async fn git_config_get(key: &str) -> String {
     let output = crate::process::command("git")
-        .args(["config", "--global", "--get", key])
+        .args(["config", "--global", "--includes", "--get", key])
         .output()
         .await;
 
@@ -34,7 +36,7 @@ async fn git_config_get_bool(key: &str) -> bool {
     // `--type=bool` makes git canonicalise every accepted spelling
     // (yes/on/1/True/...) to "true"/"false".
     let output = crate::process::command("git")
-        .args(["config", "--global", "--type=bool", "--get", key])
+        .args(["config", "--global", "--includes", "--type=bool", "--get", key])
         .output()
         .await;
     matches!(output, Ok(o) if o.status.success() && String::from_utf8_lossy(&o.stdout).trim() == "true")
@@ -76,6 +78,15 @@ async fn git_config_set(key: &str, value: &str) -> Result<(), TwigError> {
     Ok(())
 }
 
+/// Write `key` unless it already has that value: the UI sends every field,
+/// and writing them all would copy (and freeze) settings kept elsewhere.
+async fn git_config_update(key: &str, value: &str) -> Result<(), TwigError> {
+    if git_config_get(key).await == value {
+        return Ok(());
+    }
+    git_config_set(key, value).await
+}
+
 async fn git_config_unset(key: &str) -> Result<(), TwigError> {
     let output = crate::process::command("git")
         .args(["config", "--global", "--unset-all", "--", key])
@@ -91,6 +102,9 @@ async fn git_config_unset(key: &str) -> Result<(), TwigError> {
 }
 
 async fn git_config_set_bool(key: &str, value: bool) -> Result<(), TwigError> {
+    if git_config_get_bool(key).await == value {
+        return Ok(());
+    }
     // Explicitly set "true"/"false" rather than unsetting, because unsetting
     // from ~/.gitconfig won't override values in ~/.config/git/config (XDG).
     git_config_set(key, if value { "true" } else { "false" }).await
@@ -135,10 +149,10 @@ pub async fn get_git_config() -> Result<GitConfig, TwigError> {
 pub async fn set_git_config(config: GitConfig) -> Result<(), TwigError> {
     // Only set non-empty values; empty means unset / use default
     if !config.user_name.is_empty() {
-        git_config_set("user.name", &config.user_name).await?;
+        git_config_update("user.name", &config.user_name).await?;
     }
     if !config.user_email.is_empty() {
-        git_config_set("user.email", &config.user_email).await?;
+        git_config_update("user.email", &config.user_email).await?;
     }
 
     // pull.rebase / pull.ff — only touch them when the mode actually changed,
@@ -179,7 +193,7 @@ pub async fn set_git_config(config: GitConfig) -> Result<(), TwigError> {
     // An emptied key is unset (e.g. after switching format), so git doesn't
     // keep signing with a key of the other kind.
     if !config.signing_key.is_empty() {
-        git_config_set("user.signingkey", &config.signing_key).await?;
+        git_config_update("user.signingkey", &config.signing_key).await?;
     } else if !git_config_get("user.signingkey").await.is_empty() {
         git_config_unset("user.signingkey").await?;
     }

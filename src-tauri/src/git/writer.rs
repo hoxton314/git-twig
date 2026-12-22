@@ -12,10 +12,35 @@ pub struct GitOutput {
     pub stderr: String,
 }
 
+impl GitOutput {
+    /// Everything git said about a failure. Many commands put the useful part
+    /// on stdout (`CONFLICT (content): …`, "nothing to commit"), so stderr
+    /// alone can be empty or miss the reason.
+    pub fn failure_message(&self) -> String {
+        [self.stderr.trim(), self.stdout.trim()]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+}
+
 pub(crate) async fn run_git(repo_path: &Path, args: &[&str]) -> Result<GitOutput, TwigError> {
+    use crate::hosting::net_auth;
+    let out = run_git_once(repo_path, args, true).await?;
+    if !out.success && net_auth::is_active() && net_auth::token_refused(&out.stderr) {
+        // Twig's token is no good: let git use the user's own credentials.
+        return run_git_once(repo_path, args, false).await;
+    }
+    Ok(out)
+}
+
+async fn run_git_once(repo_path: &Path, args: &[&str], with_token: bool) -> Result<GitOutput, TwigError> {
     let mut cmd = crate::process::command("git");
-    // HTTPS auth env, when running inside `hosting::net_auth::with_network_auth`.
-    crate::hosting::net_auth::apply_env(&mut cmd);
+    if with_token {
+        // HTTPS auth env, when running inside `hosting::net_auth::with_network_auth`.
+        crate::hosting::net_auth::apply_env(&mut cmd);
+    }
     let output = cmd
         .args(args)
         .current_dir(repo_path)
@@ -120,7 +145,12 @@ pub async fn create_branch(
     match start_point {
         Some(sp) => {
             safe_ref(sp)?;
-            run_git(repo_path, &["checkout", "-b", branch_name, sp, "--"]).await
+            let mut args = vec!["checkout"];
+            if super::branch_ops::starts_untracked(repo_path, branch_name, sp).await? {
+                args.push("--no-track");
+            }
+            args.extend(["-b", branch_name, sp, "--"]);
+            run_git(repo_path, &args).await
         }
         None => run_git(repo_path, &["checkout", "-b", branch_name]).await,
     }
@@ -178,15 +208,101 @@ pub async fn push_branch(
     run_git(repo_path, &args).await
 }
 
-pub async fn pull(repo_path: &Path, remote: &str, branch: Option<&str>) -> Result<GitOutput, TwigError> {
-    safe_ref(remote)?;
-    match branch {
-        Some(b) => {
+/// `git pull [<remote> [<branch>]]`. Without a remote git pulls from the
+/// branch's configured upstream, which need not be on `origin`.
+pub async fn pull(
+    repo_path: &Path,
+    remote: Option<&str>,
+    branch: Option<&str>,
+) -> Result<GitOutput, TwigError> {
+    let mut args = vec!["pull"];
+    if let Some(r) = remote {
+        safe_ref(r)?;
+        args.push(r);
+        if let Some(b) = branch {
             safe_ref(b)?;
-            run_git(repo_path, &["pull", remote, b]).await
+            args.push(b);
         }
-        None => run_git(repo_path, &["pull", remote]).await,
     }
+    run_git(repo_path, &args).await
+}
+
+/// Outcome of [`pull_autostash`].
+#[derive(Debug)]
+pub struct PullOutcome {
+    pub output: GitOutput,
+    /// The local changes were stashed for the pull and put back.
+    pub restored: bool,
+    /// Why the stashed changes could not be put back (they stay in the stash).
+    pub restore_error: Option<String>,
+}
+
+/// Pull, stashing uncommitted changes around it. The caller must rule out an
+/// operation in progress: stashing during a merge drops `MERGE_HEAD`.
+pub async fn pull_autostash(
+    repo_path: &Path,
+    remote: Option<&str>,
+    branch: Option<&str>,
+) -> Result<PullOutcome, TwigError> {
+    // Capture the created stash's commit SHA so exactly that entry is popped
+    // later: positions ("stash@{0}") shift if another stash appears.
+    let mut autostash: Option<String> = None;
+    if has_uncommitted_changes(repo_path).await? {
+        let before = stash_top_sha(repo_path).await?;
+        let stash = stash_push(repo_path, Some("autostash before pull")).await?;
+        if !stash.success {
+            return Ok(PullOutcome {
+                output: GitOutput {
+                    success: false,
+                    stdout: String::new(),
+                    stderr: format!("Failed to stash changes before pull: {}", stash.failure_message()),
+                },
+                restored: false,
+                restore_error: None,
+            });
+        }
+        // `git stash push` exits 0 with "No local changes to save" when there
+        // is nothing it can stash. Only treat the top entry as ours if it is
+        // new, otherwise we would later pop the user's unrelated stash.
+        let after = stash_top_sha(repo_path).await?;
+        if after != before {
+            autostash = after;
+        }
+    }
+
+    // Not `?` yet: the stash has to come back even if git couldn't run.
+    let pulled = pull(repo_path, remote, branch).await;
+    let restore_error = match &autostash {
+        Some(sha) => restore_autostash(repo_path, sha).await?,
+        None => None,
+    };
+    Ok(PullOutcome {
+        output: pulled?,
+        restored: autostash.is_some() && restore_error.is_none(),
+        restore_error,
+    })
+}
+
+/// Pop the stash entry whose commit is `sha`. `Some(message)` if that failed.
+async fn restore_autostash(repo_path: &Path, sha: &str) -> Result<Option<String>, TwigError> {
+    let Some(index) = stash_index_for_sha(repo_path, sha).await? else {
+        return Ok(None); // already applied or dropped by someone else
+    };
+    // `--index` keeps what was staged staged. When the staged part no longer
+    // applies git refuses without touching anything; restore the changes as
+    // unstaged then. A conflict in the files themselves is final: the markers
+    // are written, and a second pop would only fail on them.
+    let stash_ref = format!("stash@{{{index}}}");
+    let with_index = run_git(repo_path, &["stash", "pop", "--index", &stash_ref]).await?;
+    if with_index.success {
+        return Ok(None);
+    }
+    let unmerged = run_git(repo_path, &["ls-files", "--unmerged"]).await?;
+    if !unmerged.stdout.is_empty() {
+        return Ok(Some(with_index.failure_message()));
+    }
+    let pop = stash_pop(repo_path, index).await?;
+    Ok((!pop.success).then(|| pop.failure_message()))
 }
 
 pub async fn has_uncommitted_changes(repo_path: &Path) -> Result<bool, TwigError> {
@@ -249,9 +365,30 @@ pub async fn stage_files(repo_path: &Path, paths: &[&str]) -> Result<GitOutput, 
     run_git_paths(repo_path, &["add"], paths).await
 }
 
+/// Old paths of staged renames whose new path is in `paths`.
+async fn staged_rename_sources(repo_path: &Path, paths: &[&str]) -> Result<Vec<String>, TwigError> {
+    let out = run_git(
+        repo_path,
+        &["diff", "--cached", "--name-status", "-z", "--find-renames", "--diff-filter=R"],
+    )
+    .await?;
+    // Records are `R<score>\0<old>\0<new>\0`.
+    let fields: Vec<&str> = out.stdout.split('\0').collect();
+    Ok(fields
+        .chunks_exact(3)
+        .filter(|f| paths.contains(&f[2]))
+        .map(|f| f[1].to_string())
+        .collect())
+}
+
 pub async fn unstage_files(repo_path: &Path, paths: &[&str]) -> Result<GitOutput, TwigError> {
     if rev_exists(repo_path, "HEAD").await? {
-        run_git_paths(repo_path, &["restore", "--staged"], paths).await
+        // A staged rename is listed once, under its new path. Unstaging only
+        // that path would leave the old one staged as a deletion.
+        let sources = staged_rename_sources(repo_path, paths).await?;
+        let mut all = paths.to_vec();
+        all.extend(sources.iter().map(String::as_str).filter(|s| !paths.contains(s)));
+        run_git_paths(repo_path, &["restore", "--staged"], &all).await
     } else {
         // Unborn branch (no commits yet): `restore --staged` needs HEAD to
         // exist, so drop the entries from the index instead. `-f` only skips
@@ -442,6 +579,105 @@ mod tests {
         assert!(out.success, "{}", out.stderr);
         let out = create_branch(&dir, "other", Some("main")).await.unwrap();
         assert!(out.success, "{}", out.stderr);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `(upstream repo, clone)` with `f.txt` (ten lines) and `g.txt` committed.
+    async fn cloned(name: &str, remote: &str) -> (PathBuf, PathBuf) {
+        let up = temp_repo(&format!("{name}-up")).await;
+        std::fs::write(up.join("f.txt"), "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n").unwrap();
+        std::fs::write(up.join("g.txt"), "g\n").unwrap();
+        git_ok(&up, &["add", "."]).await;
+        git_ok(&up, &["commit", "-q", "-m", "base"]).await;
+        let dir = std::env::temp_dir().join(format!("twig-writer-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        git_ok(&up, &["clone", "-q", "-o", remote, up.to_str().unwrap(), dir.to_str().unwrap()]).await;
+        for (k, v) in [("user.name", "t"), ("user.email", "t@t"), ("commit.gpgsign", "false")] {
+            git_ok(&dir, &["config", k, v]).await;
+        }
+        (up, dir)
+    }
+
+    async fn status(dir: &Path) -> String {
+        run_git(dir, &["status", "--porcelain"]).await.unwrap().stdout
+    }
+
+    #[tokio::test]
+    async fn pull_uses_upstream_and_keeps_staged_changes_staged() {
+        // The only remote isn't called "origin".
+        let (up, dir) = cloned("pull", "upstream").await;
+        std::fs::write(up.join("conflicts.rs"), "x\n").unwrap();
+        git_ok(&up, &["add", "."]).await;
+        git_ok(&up, &["commit", "-q", "-m", "new file"]).await;
+
+        std::fs::write(dir.join("f.txt"), "one\n2\n3\n4\n5\n6\n7\n8\n9\n10\n").unwrap();
+        git_ok(&dir, &["add", "f.txt"]).await;
+        std::fs::write(dir.join("g.txt"), "edited\n").unwrap();
+        let before = status(&dir).await;
+
+        let out = pull_autostash(&dir, None, None).await.unwrap();
+        assert!(out.output.success, "{}", out.output.failure_message());
+        assert!(out.restored && out.restore_error.is_none());
+        assert!(dir.join("conflicts.rs").exists());
+        assert_eq!(before, "M  f.txt\n M g.txt\n");
+        assert_eq!(status(&dir).await, before);
+        assert_eq!(stash_top_sha(&dir).await.unwrap(), None);
+        let _ = std::fs::remove_dir_all(&up);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn pull_reports_a_conflicting_restore_and_keeps_the_stash() {
+        let (up, dir) = cloned("pull-conflict", "origin").await;
+        std::fs::write(up.join("g.txt"), "theirs\n").unwrap();
+        git_ok(&up, &["commit", "-q", "-am", "edit g"]).await;
+        std::fs::write(dir.join("g.txt"), "mine\n").unwrap();
+
+        let out = pull_autostash(&dir, None, None).await.unwrap();
+        assert!(out.output.success, "{}", out.output.failure_message());
+        assert!(!out.restored);
+        let msg = out.restore_error.unwrap();
+        assert!(msg.contains("g.txt") && msg.contains("CONFLICT"), "{msg}");
+        assert!(stash_top_sha(&dir).await.unwrap().is_some());
+        let _ = std::fs::remove_dir_all(&up);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn failed_pull_puts_local_changes_back() {
+        let (up, dir) = cloned("pull-fail", "origin").await;
+        std::fs::remove_dir_all(&up).unwrap();
+        std::fs::write(dir.join("g.txt"), "mine\n").unwrap();
+        let out = pull_autostash(&dir, None, None).await.unwrap();
+        assert!(!out.output.success);
+        assert!(out.restored);
+        assert_eq!(std::fs::read_to_string(dir.join("g.txt")).unwrap(), "mine\n");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn unstaging_a_rename_unstages_both_sides() {
+        let (up, dir) = cloned("unstage-rename", "origin").await;
+        git_ok(&dir, &["mv", "f.txt", "renamed.txt"]).await;
+        std::fs::write(dir.join("g.txt"), "still staged\n").unwrap();
+        git_ok(&dir, &["add", "g.txt"]).await;
+
+        let out = unstage_files(&dir, &["renamed.txt"]).await.unwrap();
+        assert!(out.success, "{}", out.stderr);
+        assert_eq!(status(&dir).await, " D f.txt\nM  g.txt\n?? renamed.txt\n");
+        let _ = std::fs::remove_dir_all(&up);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn failure_message_includes_stdout() {
+        let (up, dir) = cloned("failmsg", "origin").await;
+        // "nothing to commit" is printed on stdout only.
+        let out = run_git(&dir, &["commit", "-m", "x"]).await.unwrap();
+        assert!(!out.success);
+        assert!(out.stderr.trim().is_empty());
+        assert!(!out.failure_message().is_empty());
+        let _ = std::fs::remove_dir_all(&up);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

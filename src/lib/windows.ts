@@ -6,7 +6,7 @@
 import { getCurrentWindow, getAllWindows } from "@tauri-apps/api/window";
 import * as tauri from "./tauri";
 import { toastError } from "./stores/toasts";
-import { stopSessionSaving } from "./stores/repos";
+import { flushSession, stopSessionSaving } from "./stores/repos";
 import { tr } from "./i18n";
 
 export const MAIN_WINDOW = "main";
@@ -60,6 +60,8 @@ export async function onWindowClosing(): Promise<void> {
       // A tab save still pending would write this window back after the forget.
       stopSessionSaving();
       await tauri.forgetWindowSession();
+    } else {
+      await flushSession();
     }
   } catch {
     // Keep the session if we can't tell.

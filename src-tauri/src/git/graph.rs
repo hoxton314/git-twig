@@ -69,7 +69,8 @@ fn graph_walk<'r>(
     // History can change without any ref moving: `fetch --deepen` /
     // `--unshallow` rewrites `shallow`, and grafts rewrite parents.
     for file in ["shallow", "info/grafts"] {
-        std::fs::read(repo.path().join(file)).ok().hash(&mut hasher);
+        // Shared by all worktrees, so not in a linked worktree's own gitdir.
+        std::fs::read(repo.commondir().join(file)).ok().hash(&mut hasher);
     }
 
     // HEAD too, for a detached HEAD (and as the only tip in current-branch mode).

@@ -68,7 +68,10 @@ pub(crate) fn take_for(window: &str) -> Vec<String> {
 /// Queue this process's own command-line paths for the frontend.
 pub(crate) fn record_startup_args() {
     let args: Vec<String> = std::env::args().collect();
-    let cwd = std::env::current_dir().unwrap_or_default();
+    // AppRun changes into the bundle before starting us; the AppImage runtime
+    // keeps the caller's directory in OWD.
+    let caller_dir = crate::process::appimage_dir().and_then(|_| std::env::var_os("OWD")).map(PathBuf::from);
+    let cwd = caller_dir.or_else(|| std::env::current_dir().ok()).unwrap_or_default();
     queue(None, paths_from_args(&args, &cwd));
 }
 

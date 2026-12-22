@@ -13,15 +13,77 @@
 //! The one exception is `commands/launch.rs`, which starts the user's
 //! terminal/editor and must keep its window.
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-/// A `std::process::Command` that never opens a console window.
+/// Mount point of the AppImage this process runs from, if any. (`APPDIR`
+/// alone may be inherited from another AppImage, e.g. a terminal.)
+pub(crate) fn appimage_dir() -> Option<PathBuf> {
+    let dir = PathBuf::from(std::env::var_os("APPDIR").filter(|d| !d.is_empty())?);
+    let exe = std::env::current_exe().ok()?;
+    exe.starts_with(&dir).then_some(dir)
+}
+
+/// Environment changes that hide the AppImage at `appdir` from child
+/// processes: `(name, new value)`, `None` meaning "unset".
+///
+/// AppRun points `LD_LIBRARY_PATH`, `PYTHONHOME`, `GTK_PATH`, … into the
+/// bundle. Inherited by the *system's* git, that loads our older libraries
+/// into it: `git-remote-https` dies on a missing nghttp2 symbol, Python hooks
+/// don't start, gpg gets a foreign libgcrypt.
+fn unbundled_env(
+    vars: impl Iterator<Item = (OsString, OsString)>,
+    appdir: &Path,
+) -> Vec<(OsString, Option<OsString>)> {
+    let mut out = Vec::new();
+    for (key, value) in vars {
+        // Set by AppRun's GTK hook without mentioning the bundle.
+        if key == "GDK_BACKEND" || key == "GTK_THEME" {
+            out.push((key, None));
+            continue;
+        }
+        if key == "APPDIR" || key == "APPIMAGE" {
+            continue;
+        }
+        let entries: Vec<PathBuf> = std::env::split_paths(&value).collect();
+        if !entries.iter().any(|p| p.starts_with(appdir)) {
+            continue;
+        }
+        let kept: Vec<PathBuf> = entries
+            .into_iter()
+            .filter(|p| !p.as_os_str().is_empty() && !p.starts_with(appdir))
+            .collect();
+        let kept = (!kept.is_empty()).then(|| std::env::join_paths(kept).ok()).flatten();
+        out.push((key, kept));
+    }
+    out
+}
+
+/// Give a child the user's environment instead of the AppImage's. For the
+/// commands `launch.rs` builds itself; [`std_command`] already does this.
+pub(crate) fn use_host_env(cmd: &mut std::process::Command) {
+    static CHANGES: OnceLock<Vec<(OsString, Option<OsString>)>> = OnceLock::new();
+    let changes = CHANGES.get_or_init(|| match appimage_dir() {
+        Some(dir) => unbundled_env(std::env::vars_os(), &dir),
+        None => Vec::new(),
+    });
+    for (key, value) in changes {
+        match value {
+            Some(v) => cmd.env(key, v),
+            None => cmd.env_remove(key),
+        };
+    }
+}
+
+/// A `std::process::Command` that never opens a console window and doesn't
+/// see the AppImage's bundled libraries.
 pub(crate) fn std_command(program: impl AsRef<OsStr>) -> std::process::Command {
-    #[allow(unused_mut)]
     let mut cmd = std::process::Command::new(program);
+    use_host_env(&mut cmd);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -37,7 +99,32 @@ pub(crate) fn command(program: impl AsRef<OsStr>) -> tokio::process::Command {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn children_do_not_see_the_appimage() {
+        let vars = [
+            ("LD_LIBRARY_PATH", "/tmp/.mount_Twig/usr/lib/:/tmp/.mount_Twig/lib"),
+            ("PATH", "/tmp/.mount_Twig/usr/bin/:/usr/local/bin:/usr/bin"),
+            ("PYTHONHOME", "/tmp/.mount_Twig/usr/"),
+            ("GDK_BACKEND", "x11"),
+            ("APPDIR", "/tmp/.mount_Twig"),
+            ("HOME", "/home/u"),
+            ("OTHER", "/tmp/.mount_TwigOther/x"),
+        ];
+        let out = unbundled_env(
+            vars.iter().map(|(k, v)| (OsString::from(k), OsString::from(v))),
+            Path::new("/tmp/.mount_Twig"),
+        );
+        let expect: Vec<(OsString, Option<OsString>)> = vec![
+            ("LD_LIBRARY_PATH".into(), None),
+            ("PATH".into(), Some("/usr/local/bin:/usr/bin".into())),
+            ("PYTHONHOME".into(), None),
+            ("GDK_BACKEND".into(), None),
+        ];
+        assert_eq!(out, expect);
+    }
 
     /// App code before its `#[cfg(test)]` module.
     fn app_code(src: &str) -> &str {

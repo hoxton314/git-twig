@@ -49,7 +49,7 @@
     busy = true;
     try {
       let res = await tauri.worktreeRemove(repoPath, w.path, false);
-      if (!res.success && /modified or untracked|is dirty|use --force/i.test(res.message)) {
+      if (res.has_changes) {
         const force = await ask(
           tr("worktrees.discardConfirm", { details: res.message.trim() }),
           { title: tr("worktrees.discardTitle"), kind: "warning" },

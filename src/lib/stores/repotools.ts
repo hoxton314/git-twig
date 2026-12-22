@@ -20,7 +20,8 @@ let gen = 0;
 
 export async function refreshRepoTools(path?: string) {
   const p = path ?? get(activeRepoPath);
-  if (!p) return;
+  // Not for a background tab: it would cancel the visible repo's load.
+  if (!p || p !== get(activeRepoPath)) return;
   const g = ++gen;
   const [subs, wts] = await Promise.allSettled([tauri.listSubmodules(p), tauri.listWorktrees(p)]);
   if (g !== gen || get(activeRepoPath) !== p) return;

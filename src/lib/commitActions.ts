@@ -96,7 +96,7 @@ async function undoTo(path: string, r: CommitOpResult, how: "checkout" | ResetMo
   await runHeadOp(
     path,
     tr("commits.undoFailed"),
-    () => tauri.resetToCommit(path, prev, how),
+    () => tauri.resetToCommit(path, prev, how, r.new_head),
     (u) =>
       toast("success", tr("commits.restoredTo", { target: r.previous_branch ?? "HEAD", sha: short(prev) }) + stashNote(u)),
   );
@@ -239,7 +239,7 @@ export async function restoreHeadAction(
                 runHeadOp(
                   path,
                   tr("commits.undoFailed"),
-                  () => tauri.restoreHead(path, res.previous_head as string, res.previous_branch, true),
+                  () => tauri.restoreHead(path, res.previous_head as string, res.previous_branch, true, res.new_head),
                   (u) =>
                     toast(
                       "success",

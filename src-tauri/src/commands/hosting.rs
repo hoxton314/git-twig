@@ -315,11 +315,16 @@ pub async fn hosting_checkout_pr(
         return Ok(co.into());
     }
     let ff = run_git(&repo_path, &["merge", "--ff-only", &sha]).await?;
+    let can_ff = ff.success
+        || run_git(&repo_path, &["merge-base", "--is-ancestor", "HEAD", &sha]).await?.success;
     Ok(if ff.success {
         CommandResult {
             success: true,
             message: format!("Checked out '{branch}' and updated it to the latest #{number} head"),
         }
+    } else if can_ff {
+        // Not diverged: git refused, e.g. to overwrite uncommitted edits.
+        ff.into()
     } else {
         CommandResult {
             success: true,
@@ -415,7 +420,7 @@ pub async fn hosting_set_token(
 ) -> Result<(), TwigError> {
     let kind = parse_provider(&provider)?;
     if kind == ProviderKind::GitHub {
-        return credentials::set_github_token(token.map(|t| t.trim().to_string())).await;
+        return super::settings::store_github_token(&app, token).await;
     }
     let cfg = config::load(&app);
     credentials::set_token_for(account_for(&cfg, kind)?, token.map(|t| t.trim().to_string())).await
@@ -562,12 +567,21 @@ async fn device_wait_inner(app: &tauri::AppHandle, flow_id: u64) -> Result<GitHu
         if Instant::now() >= expires_at {
             return Err(TwigError::GitHub("The sign-in code expired. Please start again.".into()));
         }
-        match github_api::poll_device_token(&client, &ep, &device_code).await? {
+        let outcome = match github_api::poll_device_token(&client, &ep, &device_code).await {
+            // A dropped connection says nothing about the sign-in; keep
+            // polling until the code expires.
+            Err(TwigError::Http(e)) => {
+                log::warn!("sign-in poll failed, retrying: {e}");
+                continue;
+            }
+            other => other?,
+        };
+        match outcome {
             PollOutcome::Pending => {}
             PollOutcome::SlowDown(new) => interval = new.unwrap_or(interval + 5),
             PollOutcome::Failed(msg) => return Err(TwigError::GitHub(msg)),
             PollOutcome::Token(token) => {
-                credentials::set_github_token(Some(token.clone())).await?;
+                super::settings::store_github_token(app, Some(token.clone())).await?;
                 return github::validate_token(&client, &ep.api_base, &token).await;
             }
         }

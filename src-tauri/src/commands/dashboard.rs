@@ -16,7 +16,7 @@ pub async fn get_dashboard_status(paths: Vec<String>) -> Result<Vec<RepoStatusRo
 fn result(out: crate::git::writer::GitOutput) -> CommandResult {
     CommandResult {
         success: out.success,
-        message: if out.success { out.stdout } else { out.stderr },
+        message: if out.success { out.stdout } else { out.failure_message() },
     }
 }
 

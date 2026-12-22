@@ -3,9 +3,11 @@
 //! restoring HEAD to a reflog entry. All writes go through the git CLI.
 use std::path::Path;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-use super::writer::{has_uncommitted_changes, rev_exists, run_git, safe_ref, GitOutput};
+use super::writer::{
+    has_uncommitted_changes, rev_exists, run_git, run_git_paths, safe_ref, GitOutput,
+};
 use crate::error::TwigError;
 
 /// Outcome of a commit operation, with enough context for the UI to offer an
@@ -23,23 +25,45 @@ pub struct CommitOpResult {
     pub previous_branch: Option<String>,
     /// Stash commit created to preserve uncommitted changes, if any.
     pub stash_oid: Option<String>,
+    /// Where the operation left HEAD. "Undo" passes it back, so that it only
+    /// ever undoes this operation (see [`expect_head`]).
+    pub new_head: HeadState,
+}
+
+/// Refuse to undo when HEAD is no longer where the operation left it: the
+/// user switched branches or committed, and moving HEAD back now would move
+/// another branch or drop those commits.
+pub async fn expect_head(repo_path: &Path, expected: Option<&HeadState>) -> Result<(), TwigError> {
+    match expected {
+        Some(e) if head_state(repo_path).await? != *e => Err(TwigError::InvalidArgument(
+            "HEAD has moved since then. Use the undo history to go back to an earlier state.".into(),
+        )),
+        _ => Ok(()),
+    }
 }
 
 impl CommitOpResult {
+    /// Record where HEAD is now that the operation has finished.
+    pub async fn settled(mut self, repo_path: &Path) -> Result<Self, TwigError> {
+        self.new_head = head_state(repo_path).await?;
+        Ok(self)
+    }
+
     fn from_output(out: GitOutput, before: &HeadState) -> Self {
         CommitOpResult {
             success: out.success,
-            message: if out.success { out.stdout } else { out.stderr },
+            message: if out.success { out.stdout } else { out.failure_message() },
             conflicted: false,
             previous_head: before.oid.clone(),
             previous_branch: before.branch.clone(),
             stash_oid: None,
+            new_head: before.clone(),
         }
     }
 }
 
 /// Where HEAD currently points.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HeadState {
     pub oid: Option<String>,
     pub branch: Option<String>,
@@ -228,6 +252,36 @@ async fn snapshot_to_stash(repo_path: &Path, message: &str) -> Result<Option<Str
     Ok(Some(sha))
 }
 
+/// Untracked files that `git reset --hard <oid>` would silently replace: in
+/// `oid`'s tree and on disk, but not in the index. `git stash create` doesn't
+/// save untracked files, so their content could not be recovered.
+async fn untracked_overwritten_by(repo_path: &Path, oid: &str) -> Result<Vec<String>, TwigError> {
+    let new = run_git(
+        repo_path,
+        &["diff-index", "--cached", "--name-only", "--no-renames", "--diff-filter=D", "-z", oid],
+    )
+    .await?;
+    if !new.success {
+        return Err(TwigError::GitCli(new.stderr));
+    }
+    let on_disk: Vec<&str> = new
+        .stdout
+        .split('\0')
+        .filter(|p| !p.is_empty() && std::fs::symlink_metadata(repo_path.join(p)).is_ok_and(|m| !m.is_dir()))
+        .collect();
+    let mut untracked = Vec::new();
+    // Ask git rather than trust the disk: on a case-insensitive filesystem a
+    // tracked `Readme` also answers to `README`. Chunked for ARG_MAX.
+    for chunk in on_disk.chunks(500) {
+        let out = run_git_paths(repo_path, &["ls-files", "--others", "-z"], chunk).await?;
+        if !out.success {
+            return Err(TwigError::GitCli(out.stderr));
+        }
+        untracked.extend(out.stdout.split('\0').filter(|p| !p.is_empty()).map(String::from));
+    }
+    Ok(untracked)
+}
+
 /// Reset the current branch (or detached HEAD) to `rev`.
 /// `mode` is one of `soft`, `mixed`, `hard`, `keep`. Before a hard reset any
 /// uncommitted tracked changes are saved to the stash list.
@@ -242,6 +296,15 @@ pub async fn reset(repo_path: &Path, rev: &str, mode: &str) -> Result<CommitOpRe
         }
     };
     let oid = resolve_commit(repo_path, rev).await?;
+    if mode == "hard" {
+        let doomed = untracked_overwritten_by(repo_path, &oid).await?;
+        if !doomed.is_empty() {
+            let shown = doomed.iter().take(10).map(String::as_str).collect::<Vec<_>>().join("\n");
+            return Err(TwigError::InvalidArgument(format!(
+                "these untracked files would be overwritten; move, stash or delete them first:\n{shown}"
+            )));
+        }
+    }
     let before = head_state(repo_path).await?;
     let mut stash_oid = None;
     if mode == "hard" && before.oid.is_some() && has_uncommitted_changes(repo_path).await? {
@@ -525,6 +588,47 @@ mod tests {
         let head = head_state(&dir).await.unwrap();
         assert_eq!(head.branch, None);
         assert_eq!(head.oid.as_deref(), Some(c2.as_str()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn hard_reset_refuses_to_overwrite_untracked_files() {
+        let dir = temp_repo("reset-untracked").await;
+        let c1 = commit_file(&dir, "a.txt", "1\n", "c1").await;
+        let c2 = commit_file(&dir, "notes.txt", "committed\n", "c2").await;
+        assert!(reset(&dir, &c1, "hard").await.unwrap().success);
+
+        std::fs::write(dir.join("notes.txt"), "precious\n").unwrap();
+        std::fs::write(dir.join("other.txt"), "unrelated\n").unwrap();
+        let err = reset(&dir, &c2, "hard").await.unwrap_err().to_string();
+        assert!(err.contains("notes.txt") && !err.contains("other.txt"), "{err}");
+        assert_eq!(std::fs::read_to_string(dir.join("notes.txt")).unwrap(), "precious\n");
+        assert_eq!(git(&dir, &["rev-parse", "HEAD"]).await, c1);
+
+        std::fs::remove_file(dir.join("notes.txt")).unwrap();
+        assert!(reset(&dir, &c2, "hard").await.unwrap().success);
+        assert!(dir.join("other.txt").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn undo_only_from_where_the_operation_left_head() {
+        let dir = temp_repo("undo-guard").await;
+        let c1 = commit_file(&dir, "a.txt", "1\n", "c1").await;
+        let c2 = commit_file(&dir, "a.txt", "2\n", "c2").await;
+        let r = reset(&dir, &c1, "mixed").await.unwrap().settled(&dir).await.unwrap();
+        assert_eq!(r.new_head, HeadState { oid: Some(c1.clone()), branch: Some("main".into()) });
+        assert!(expect_head(&dir, Some(&r.new_head)).await.is_ok());
+
+        // Same commit, other branch: a reset would move the wrong branch.
+        git(&dir, &["checkout", "-q", "-b", "other"]).await;
+        assert!(expect_head(&dir, Some(&r.new_head)).await.is_err());
+        // Back on the branch, but with a new commit an undo would drop.
+        git(&dir, &["reset", "-q", "--hard", &c2]).await;
+        git(&dir, &["checkout", "-q", "main"]).await;
+        commit_file(&dir, "b.txt", "new\n", "c3").await;
+        assert!(expect_head(&dir, Some(&r.new_head)).await.is_err());
+        assert!(expect_head(&dir, None).await.is_ok());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

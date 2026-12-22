@@ -124,8 +124,13 @@
     const key = path && oid ? `${path} ${pair ? `${pair.from}..${pair.to}` : oid}` : null;
     if (!oid || oid === "__wip__") {
       // Forget the last commit so re-selecting it later reloads and
-      // re-expands instead of showing stale expansion state.
+      // re-expands instead of showing stale expansion state. A commit diff
+      // still loading must not touch the working file's view either.
       lastLoaded = null;
+      if (diffRequest !== 0) {
+        diffRequest++;
+        $diffLoading = false;
+      }
       return;
     }
     if (path && key !== lastLoaded) {

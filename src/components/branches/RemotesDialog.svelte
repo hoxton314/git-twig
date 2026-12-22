@@ -111,12 +111,14 @@
   }
 
   async function removeRemote(r: RemoteInfo) {
+    const path = $activeRepoPath;
     if ($settings.confirm_destructive_ops) {
       const ok = await ask(
         tr("branches.removeRemoteConfirm", { name: r.name }),
         { title: tr("branches.removeRemoteTitle"), kind: "warning" },
       );
-      if (!ok) return;
+      // The tab may have changed (`twig <path>`) while the dialog was open.
+      if (!ok || $activeRepoPath !== path) return;
     }
     await run(r.name, tr("branches.removeRemoteFailed"), (p) => tauri.removeRemote(p, r.name));
   }

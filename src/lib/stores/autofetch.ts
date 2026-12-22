@@ -8,6 +8,7 @@ import { refreshAll } from "./graph";
 import * as tauri from "../tauri";
 import { trackOperation, operations, isSyncing } from "./operations";
 import { invalidateCi } from "./ci";
+import { tr } from "../i18n";
 
 let intervalId: ReturnType<typeof setInterval> | null = null;
 let fetching = false;
@@ -61,7 +62,7 @@ async function tick() {
       try {
         // Failures are recorded in `lastFetch` and shown in the status bar
         // rather than interrupting the user from a background timer.
-        const res = await trackOperation(path, "fetch", "Auto-fetching…", () => tauri.fetchAll(path), { background: true });
+        const res = await trackOperation(path, "fetch", tr("app.autoFetching"), () => tauri.fetchAll(path), { background: true });
         invalidateCi(path);
         if (before && res.success) {
           const after = await tauri.getBranches(path).catch(() => null);

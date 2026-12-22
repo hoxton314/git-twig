@@ -41,7 +41,8 @@ async function run(label: string, op: (path: string) => Promise<CommandResult>) 
       toastError(tr("operation.failed", { label }), res.message.trim() || tr("bisect.gitFailed"));
       return;
     }
-    const info = get(bisectState);
+    // Read for this repo: the store follows the active tab.
+    const info = await tauri.getBisectState(path).catch(() => null);
     if (info?.first_bad) {
       toast("success", tr("bisect.firstBad", { oid: info.first_bad.slice(0, 7), subject: info.first_bad_subject ?? "" }), {
         title: tr("bisect.title"),

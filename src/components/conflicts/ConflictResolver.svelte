@@ -28,6 +28,7 @@
     parseConflicts,
     serializeSegments,
     resolveSegment,
+    restoreEol,
     markerLabel,
     type Segment,
     type ConflictSegment,
@@ -47,6 +48,8 @@
   let tab = $state<Tab>("result");
   let editMode = $state(false);
   let editText = $state("");
+  /** The text edit mode started from, for its line endings. */
+  let editOriginal = "";
   let dirty = $state(false);
   let saving = $state(false);
   let current = $state(0);
@@ -106,16 +109,17 @@
   });
 
   function currentText(): string {
-    return editMode ? editText : serializeSegments(segments);
+    return editMode ? restoreEol(editText, editOriginal) : serializeSegments(segments);
   }
 
   function toggleEdit() {
     if (editMode) {
-      segments = parseConflicts(editText);
+      segments = parseConflicts(currentText());
       current = 0;
       editMode = false;
     } else {
-      editText = serializeSegments(segments);
+      editOriginal = serializeSegments(segments);
+      editText = editOriginal;
       editMode = true;
     }
   }
@@ -150,14 +154,17 @@
     });
   }
 
+  /** Ask before throwing away unsaved choices or edits. */
+  async function mayDiscard(): Promise<boolean> {
+    if (!dirty) return true;
+    return ask(tr("conflicts.discardConfirm"), {
+      title: tr("conflicts.unsavedTitle"),
+      kind: "warning",
+    });
+  }
+
   async function close() {
-    if (dirty && !saving) {
-      const discard = await ask(tr("conflicts.discardConfirm"), {
-        title: tr("conflicts.unsavedTitle"),
-        kind: "warning",
-      });
-      if (!discard) return;
-    }
+    if (!saving && !(await mayDiscard())) return;
     conflictResolverFile.set(null);
   }
 
@@ -210,8 +217,9 @@
   async function takeSide(side: "ours" | "theirs") {
     const path = $activeRepoPath;
     if (!path || !file || saving) return;
-    saving = true;
     const f = file;
+    if (!(await mayDiscard()) || file !== f || $activeRepoPath !== path) return;
+    saving = true;
     try {
       const res = await tauri.resolveTakeSide(path, [f], side);
       if (!res.success) {
@@ -229,8 +237,9 @@
   async function mergeTool() {
     const path = $activeRepoPath;
     if (!path || !file || saving) return;
-    saving = true;
     const f = file;
+    if (!(await mayDiscard()) || file !== f || $activeRepoPath !== path) return;
+    saving = true;
     toast("info", tr("conflicts.openingMergeTool", { file: f }));
     try {
       const res = await tauri.openMergeTool(path, f, $settings.external_merge_tool);
@@ -359,12 +368,17 @@
                         <button class="chip" onclick={() => undo(si)}><Undo2 size={11} /> {$t("conflicts.undo")}</button>
                       {:else}
                         <span class="spacer"></span>
+                        {#if seg.ambiguous}
+                          <span class="ambiguous">{$t("conflicts.ambiguous")}</span>
+                          <button class="chip" onclick={toggleEdit}><Pencil size={11} /> {$t("conflicts.editText")}</button>
+                        {:else}
                         <button class="chip ours" onclick={() => choose(si, "ours")} title={oursLabel}>{$t("conflicts.useOurs")}</button>
                         <button class="chip theirs" onclick={() => choose(si, "theirs")} title={theirsLabel}>{$t("conflicts.useTheirs")}</button>
                         <button class="chip" onclick={() => choose(si, "both")} title={$t("conflicts.bothTitle")}>{$t("conflicts.both")}</button>
                         <button class="chip" onclick={() => choose(si, "both-reversed")} title={$t("conflicts.bothReversedTitle")}>{$t("conflicts.bothReversed")}</button>
                         {#if seg.base}
                           <button class="chip" onclick={() => choose(si, "base")}>{$t("conflicts.base")}</button>
+                        {/if}
                         {/if}
                       {/if}
                     </div>
@@ -594,6 +608,10 @@
   .block-title {
     font-weight: 600;
     color: var(--color-text-primary);
+  }
+
+  .ambiguous {
+    color: var(--color-text-muted);
   }
 
   .badge {

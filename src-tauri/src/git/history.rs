@@ -434,7 +434,9 @@ pub async fn force_push_with_lease(
         args.push("-u");
     }
     args.push(remote);
-    args.push(branch);
+    // Qualified, so a tag with the same name can't make it ambiguous.
+    let refspec = format!("refs/heads/{branch}");
+    args.push(&refspec);
     let out = run_git(repo_path, &args).await?;
     if !out.success && out.stderr.contains("unknown option") && out.stderr.contains("force-if-includes") {
         // Git older than 2.30.
@@ -828,6 +830,8 @@ mod tests {
         assert!(!out.success);
         let repo = Repository::open(&dir).unwrap();
         assert_eq!(upstream_remote(&repo, "feature").as_deref(), Some("origin"));
+        // A tag of the same name must not make the push ambiguous.
+        git_ok(&dir, &["tag", "feature", "HEAD~1"]).await;
         let out = force_push_with_lease(&dir, "origin", "feature", false).await.unwrap();
         assert!(out.success, "{}", out.stderr);
         let _ = std::fs::remove_dir_all(&dir);

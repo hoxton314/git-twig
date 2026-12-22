@@ -160,11 +160,11 @@
   }
 
   function blamePrevious(h: BlameHunk) {
-    if (!h.has_parent) {
+    if (h.prev_path === null) {
       toast("info", tr("blame.rootCommit"));
       return;
     }
-    stack = [...stack, { path: h.orig_path, rev: `${h.oid}^` }];
+    stack = [...stack, { path: h.prev_path, rev: `${h.oid}^` }];
   }
 
   function back() {
@@ -183,7 +183,7 @@
       y: ev.clientY,
       items: [
         { label: tr("blame.showCommitInGraph"), action: () => { showInGraph(h.oid); } },
-        { label: tr("blame.blamePreviousRevision"), action: () => blamePrevious(h), disabled: !h.has_parent },
+        { label: tr("blame.blamePreviousRevision"), action: () => blamePrevious(h), disabled: h.prev_path === null },
         { label: tr("blame.fileHistory"), action: () => showFileHistory(current?.path ?? path) },
         { separator: true },
         {
@@ -242,7 +242,7 @@
       <button class="btn" onclick={() => showInGraph(selectedHunk.oid)}>
         <GitCommitHorizontal size={13} /> {$t("history.showInGraph")}
       </button>
-      <button class="btn" onclick={() => blamePrevious(selectedHunk)} disabled={!selectedHunk.has_parent}
+      <button class="btn" onclick={() => blamePrevious(selectedHunk)} disabled={selectedHunk.prev_path === null}
         title={$t("blame.blamePreviousTitle")}>
         <History size={13} /> {$t("blame.blamePrevious")}
       </button>

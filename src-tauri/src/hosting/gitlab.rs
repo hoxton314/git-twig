@@ -185,16 +185,24 @@ impl GitLab<'_> {
     }
 
     pub async fn ci_status(&self, project: &str, sha: &str) -> Result<CiStatus, TwigError> {
-        let v: Vec<Value> = self
-            .get(&format!(
-                "/projects/{}/repository/commits/{}/statuses?per_page=100",
-                encode_segment(project),
-                encode_segment(sha)
-            ))
-            .await?
-            .json()
-            .await?;
-        Ok(map_statuses(sha, &v))
+        let mut all: Vec<Value> = Vec::new();
+        let mut page = "1".to_string();
+        for _ in 0..20 {
+            let resp = self
+                .get(&format!(
+                    "/projects/{}/repository/commits/{}/statuses?per_page=100&page={page}",
+                    encode_segment(project),
+                    encode_segment(sha)
+                ))
+                .await?;
+            let next = next_page(resp.headers());
+            all.extend(resp.json::<Vec<Value>>().await?);
+            match next {
+                Some(n) => page = n,
+                None => break,
+            }
+        }
+        Ok(map_statuses(sha, &all))
     }
 }
 

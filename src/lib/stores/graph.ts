@@ -131,6 +131,8 @@ export async function refreshStash(path?: string) {
 
 // ── Refresh helpers ──────────────────────────────────────────────────
 
+let resyncGen = 0;
+
 /**
  * After any working status change, resync the selected file's area label
  * and diff content so the diff viewer never shows stale data.
@@ -138,6 +140,12 @@ export async function refreshStash(path?: string) {
 async function resyncSelectedFile(repoPath: string, status: WorkingStatus) {
   const sel = get(selectedWorkingFile);
   if (!sel) return;
+  const gen = ++resyncGen;
+  /** Nothing else was selected (or resynced) while the diff was loading. */
+  const current = (path: string, area: string) => {
+    const now = get(selectedWorkingFile);
+    return gen === resyncGen && stillActive(repoPath) && now?.path === path && now.area === area;
+  };
 
   // "__all__" is the combined WIP diff (uncommitted-changes row), not a real file.
   if (sel.path === "__all__") {
@@ -149,9 +157,9 @@ async function resyncSelectedFile(repoPath: string, status: WorkingStatus) {
     }
     try {
       const diff = await tauri.getWorkingDiff(repoPath);
-      if (stillActive(repoPath)) workingFileDiff.set(diff);
+      if (current(sel.path, sel.area)) workingFileDiff.set(diff);
     } catch {
-      if (stillActive(repoPath)) workingFileDiff.set([]);
+      if (current(sel.path, sel.area)) workingFileDiff.set([]);
     }
     return;
   }
@@ -181,21 +189,35 @@ async function resyncSelectedFile(repoPath: string, status: WorkingStatus) {
       newArea === "staged"
         ? await tauri.getStagedDiff(repoPath, sel.path)
         : await tauri.getUnstagedDiff(repoPath, sel.path);
-    if (stillActive(repoPath)) workingFileDiff.set(diff);
+    if (current(sel.path, newArea)) workingFileDiff.set(diff);
   } catch {
-    if (stillActive(repoPath)) workingFileDiff.set([]);
+    if (current(sel.path, newArea)) workingFileDiff.set([]);
   }
+}
+
+/** Status reads started, and the newest one shown: they can finish out of order. */
+let statusReads = 0;
+let statusShown = 0;
+
+/**
+ * Show a status unless one that was read later is already shown. `refreshAll`
+ * waits for the graph, so its status can be older than the one a stage click
+ * just loaded.
+ */
+async function applyStatus(p: string, status: WorkingStatus, read: number) {
+  if (read < statusShown || !stillActive(p)) return;
+  statusShown = read;
+  workingStatus.set(status);
+  await resyncSelectedFile(p, status);
 }
 
 /** Refresh working status for the active repo. */
 export async function refreshStatus(path?: string) {
   const p = path ?? get(activeRepoPath);
   if (!p) return;
+  const read = ++statusReads;
   try {
-    const result = await tauri.getWorkingStatus(p);
-    if (!stillActive(p)) return;
-    workingStatus.set(result);
-    await resyncSelectedFile(p, result);
+    await applyStatus(p, await tauri.getWorkingStatus(p), read);
   } catch (err) {
     console.error("Failed to load working status:", err);
   }
@@ -216,6 +238,8 @@ function setReloadedGraph(graph: CommitGraph) {
  * options). Fetches at least `minCount` rows and keeps rows already paged in.
  */
 export async function loadGraph(path: string, minCount = 0) {
+  // A repo in a background tab must not cancel the visible one's load.
+  if (!stillActive(path)) return;
   const gen = ++refreshGen;
   graphLoading.set(true);
   try {
@@ -231,12 +255,18 @@ export async function loadGraph(path: string, minCount = 0) {
 
 /** Monotonic counter so an older in-flight refresh never overwrites a newer one. */
 let refreshGen = 0;
+/** The same for `refreshAll`'s other data, which `loadGraph` doesn't load. */
+let refreshAllGen = 0;
 
 /** Refresh commit graph, branches, repo info, and working status. */
 export async function refreshAll(path?: string) {
   const p = path ?? get(activeRepoPath);
-  if (!p) return;
+  // Work finishing in a background tab must not cancel the visible repo's
+  // load; that tab reloads when it is selected.
+  if (!p || !stillActive(p)) return;
   const gen = ++refreshGen;
+  const allGen = ++refreshAllGen;
+  const read = ++statusReads;
   graphLoading.set(true);
   try {
     const [graph, branchList, info, status, stash] = await Promise.all([
@@ -248,13 +278,12 @@ export async function refreshAll(path?: string) {
     ]);
     // Discard if the user switched repos (or a newer refresh started)
     // while this was in flight.
-    if (gen !== refreshGen || !stillActive(p)) return;
-    setReloadedGraph(graph);
+    if (allGen !== refreshAllGen || !stillActive(p)) return;
+    if (gen === refreshGen) setReloadedGraph(graph);
     branches.set(branchList);
     updateRepo(info);
-    workingStatus.set(status);
     stashEntries.set(stash);
-    await resyncSelectedFile(p, status);
+    await applyStatus(p, status, read);
   } catch (err) {
     console.error("Failed to refresh:", err);
   } finally {

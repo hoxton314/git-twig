@@ -77,6 +77,20 @@ pub async fn clone_repo(
         }
     }
 
+    let out = clone_once(url, dest, env, &mut on_progress).await?;
+    if !out.success && !env.is_empty() && crate::hosting::net_auth::token_refused(&out.stderr) {
+        // Twig's token is no good: let git use the user's own credentials.
+        return clone_once(url, dest, &[], &mut on_progress).await;
+    }
+    Ok(out)
+}
+
+async fn clone_once(
+    url: &str,
+    dest: &str,
+    env: &[(String, String)],
+    on_progress: &mut impl FnMut(&str),
+) -> Result<GitOutput, TwigError> {
     let mut child = crate::process::command("git")
         .args(["clone", "--progress", "--", url, dest])
         .stdin(Stdio::null())

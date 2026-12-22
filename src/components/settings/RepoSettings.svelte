@@ -4,7 +4,7 @@
    * settings. Unchecked rows follow the global value; checking "Override"
    * starts from the current value and keeps changes to this repository.
    */
-  import { activeRepoPath, activeRepo } from "../../lib/stores/repos";
+  import { activeRepoPath, settingsRepoPath, openRepos } from "../../lib/stores/repos";
   import {
     globalSettings,
     repoOverrides,
@@ -54,7 +54,8 @@
     return o.minutes === 0 ? $t("repoSettings.off") : $t("repoSettings.minutes", { count: o.minutes });
   }
 
-  const path = $derived($activeRepoPath);
+  const candidate = $derived($activeRepoPath ?? $settingsRepoPath);
+  const path = $derived(candidate && $openRepos.has(candidate) ? candidate : null);
   const mine = $derived(path ? ($repoOverrides[path] ?? {}) : {});
   const count = $derived(Object.keys(mine).length);
 
@@ -78,7 +79,7 @@
 
   function setNumber(f: Extract<Field, { kind: "number" }>, input: HTMLInputElement) {
     const n = Math.round(Number(input.value));
-    if (!Number.isFinite(n)) {
+    if (input.value.trim() === "" || !Number.isFinite(n)) {
       input.value = String(value(f.key));
       return;
     }
@@ -109,7 +110,7 @@
     <p class="hint">{$t("repoSettings.noRepo")}</p>
   {:else}
     <p class="hint">
-      {$t("repoSettings.overridesBefore")} <strong>{$activeRepo?.name ?? path}</strong> <span class="path">{path}</span>{$t("repoSettings.overridesAfter")}
+      {$t("repoSettings.overridesBefore")} <strong>{$openRepos.get(path)?.name ?? path}</strong> <span class="path">{path}</span>{$t("repoSettings.overridesAfter")}
     </p>
     <div class="setting-group">
       {#each FIELDS as f (f.key)}

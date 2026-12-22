@@ -30,6 +30,8 @@ let opGen = 0;
 /** Reload the operation state for the active repo. */
 export async function refreshOperation(path?: string) {
   const p = path ?? get(activeRepoPath);
+  // Not for a background tab: it would cancel the visible repo's load.
+  if (p !== get(activeRepoPath)) return;
   const gen = ++opGen;
   if (!p) {
     operationState.set(null);
@@ -82,20 +84,24 @@ async function confirmDestructive(text: string, title: string): Promise<boolean>
   return ask(text, { title, kind: "warning" });
 }
 
-/** Run an operation command, toast the result and refresh. */
+/**
+ * Run an operation command in `path`, toast the result and refresh. Callers
+ * take `path` before any dialog: the active tab may change while it is open.
+ */
 async function runOp(
+  path: string | null,
   label: string,
   op: (path: string) => Promise<{ success: boolean; message: string }>,
   successMsg: string,
 ): Promise<boolean> {
-  const path = get(activeRepoPath);
   if (!path || get(operationBusy)) return false;
   operationBusy.set(label);
   try {
     const res = await op(path);
     await refreshAll(path);
     await refreshOperation(path);
-    const st = get(operationState);
+    // Read for this repo: the store follows the active tab.
+    const st = await tauri.getOperationState(path).catch(() => null);
     if (res.success) {
       if (st && st.kind !== "none") {
         // e.g. the rebase continued and stopped at the next conflict/edit.
@@ -166,6 +172,7 @@ export function continueOperation(message: string | null): Promise<boolean> {
   const st = get(operationState);
   const label = tr("operation.continue", { name: operationLabel(st?.kind ?? "").toLowerCase() });
   return runOp(
+    get(activeRepoPath),
     label,
     (p) => tauri.continueOperation(p, message),
     tr("operation.completed", { name: operationLabel(st?.kind ?? "") }),
@@ -173,12 +180,13 @@ export function continueOperation(message: string | null): Promise<boolean> {
 }
 
 export async function abortOperation(): Promise<boolean> {
+  const path = get(activeRepoPath);
   const st = get(operationState);
   if (!st || st.kind === "none") return false;
   if (st.kind === "bisect") {
     const ok = await confirmDestructive(tr("operation.endBisectConfirm"), tr("operation.resetBisectTitle"));
     if (!ok) return false;
-    return runOp(tr("operation.resetBisect"), tauri.bisectReset, tr("operation.bisectEnded"));
+    return runOp(path, tr("operation.resetBisect"), tauri.bisectReset, tr("operation.bisectEnded"));
   }
   const name = operationLabel(st.kind).toLowerCase();
   const ok = await confirmDestructive(
@@ -187,6 +195,7 @@ export async function abortOperation(): Promise<boolean> {
   );
   if (!ok) return false;
   return runOp(
+    path,
     tr("operation.abort", { name }),
     tauri.abortOperation,
     tr("operation.aborted", { name: operationLabel(st.kind) }),
@@ -194,6 +203,7 @@ export async function abortOperation(): Promise<boolean> {
 }
 
 export async function skipOperation(): Promise<boolean> {
+  const path = get(activeRepoPath);
   const st = get(operationState);
   if (!st || !st.can_skip) return false;
   const ok = await confirmDestructive(
@@ -204,6 +214,7 @@ export async function skipOperation(): Promise<boolean> {
   );
   if (!ok) return false;
   return runOp(
+    path,
     tr("operation.skipCommit"),
     tauri.skipOperation,
     tr("operation.completed", { name: operationLabel(st.kind) }),
@@ -256,6 +267,7 @@ export function openInteractiveRebase(base: string | null = "") {
 /** Rebase the current branch onto `target` (no dialog). */
 export async function rebaseOnto(target: string, autostash = true): Promise<boolean> {
   return runOp(
+    get(activeRepoPath),
     tr("operation.rebase"),
     (p) => tauri.rebaseOnto(p, target, autostash),
     tr("operation.rebasedOnto", { target }),
@@ -285,5 +297,5 @@ export async function forcePush(): Promise<boolean> {
   );
   if (!ok) return false;
   const b = branch;
-  return runOp(tr("operation.forcePush"), (p) => tauri.forcePushWithLease(p, b), tr("operation.forcePushed", { branch: b }));
+  return runOp(path, tr("operation.forcePush"), (p) => tauri.forcePushWithLease(p, b), tr("operation.forcePushed", { branch: b }));
 }

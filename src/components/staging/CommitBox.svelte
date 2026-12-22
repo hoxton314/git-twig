@@ -242,17 +242,19 @@
       }
       if (result.success) {
         const nextHistory = pushHistory(path, msg);
-        commitDrafts.delete(path);
+        // Only clear what was committed: with a slow hook the user may have
+        // started the next message, or switched repos (saving a draft).
+        if (repoPath === path || commitDrafts.get(path)?.trim() === msg) commitDrafts.delete(path);
         if (repoPath === path) {
           history = nextHistory;
           historyIndex = -1;
-          commitMessage = wasAmend ? preAmendDraft : "";
+          if (commitMessage.trim() === msg) commitMessage = wasAmend ? preAmendDraft : "";
           preAmendDraft = "";
           amend = false;
           skipHooks = false;
         }
         if (wasAmend) toast("success", tr("commit.amended"));
-        await refreshAll();
+        await refreshAll(path);
       } else {
         toast("error", result.message.trim() || tr("commit.gitFailed"), {
           title: wasAmend ? tr("commit.amendFailed") : tr("commit.failed"),

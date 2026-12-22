@@ -91,8 +91,17 @@ fn forget(account: &str) {
     }
 }
 
+/// Held across keyring calls, so callers that start together share one read
+/// (each could be a prompt) and a slow read can't put an old token back into
+/// the cache after a write.
+static KEYRING_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 /// Read a token, from the session cache when possible.
 async fn read_token(account: String) -> Result<Option<String>, TwigError> {
+    if let Some(hit) = cached(&account) {
+        return Ok(hit);
+    }
+    let _guard = KEYRING_LOCK.lock().await;
     if let Some(hit) = cached(&account) {
         return Ok(hit);
     }
@@ -109,6 +118,7 @@ async fn read_token(account: String) -> Result<Option<String>, TwigError> {
 /// Store a token (or delete it when `token` is `None`/empty) and keep the
 /// session cache in step.
 async fn write_token(account: String, token: Option<String>) -> Result<(), TwigError> {
+    let _guard = KEYRING_LOCK.lock().await;
     let token = token.filter(|t| !t.is_empty());
     let value = token.clone();
     let result = run_as(account.clone(), move |entry| match value.as_deref() {
@@ -152,14 +162,36 @@ where
     .map_err(|e| TwigError::Task(e.to_string()))?
 }
 
-/// Read the stored GitHub token, if any.
-pub async fn get_github_token() -> Result<Option<String>, TwigError> {
-    read_token(GITHUB_ACCOUNT.to_string()).await
+/// Keyring account of the GitHub token for `host`: one per host, so a
+/// github.com token is never sent to an Enterprise server (or to a mistyped
+/// host). github.com keeps the account name from before hosts were separate.
+fn github_account(host: &str) -> String {
+    if host.eq_ignore_ascii_case("github.com") {
+        GITHUB_ACCOUNT.to_string()
+    } else {
+        provider_account("github", host)
+    }
 }
 
-/// Store the GitHub token, or delete it when `token` is `None` or empty.
-pub async fn set_github_token(token: Option<String>) -> Result<(), TwigError> {
-    write_token(GITHUB_ACCOUNT.to_string(), token).await
+/// Read the stored GitHub token for `host`, if any.
+pub async fn get_github_token(host: &str) -> Result<Option<String>, TwigError> {
+    read_token(github_account(host)).await
+}
+
+/// Store the GitHub token for `host`, or delete it when `None` or empty.
+pub async fn set_github_token(host: &str, token: Option<String>) -> Result<(), TwigError> {
+    write_token(github_account(host), token).await
+}
+
+/// Before tokens were kept per host, the only one was stored under
+/// github.com's account. Move it to the Enterprise `host` it belongs to.
+pub async fn move_github_token_to(host: &str) -> Result<(), TwigError> {
+    if github_account(host) == GITHUB_ACCOUNT || get_github_token(host).await?.is_some() {
+        return Ok(());
+    }
+    let Some(token) = get_github_token("github.com").await? else { return Ok(()) };
+    set_github_token(host, Some(token)).await?;
+    set_github_token("github.com", None).await
 }
 
 // ── Hosting integrations: GitLab / Gitea tokens ─────────────────────
@@ -208,5 +240,13 @@ mod tests {
         run_as(ACCOUNT, |e| e.delete_credential()).await.unwrap();
         let gone = run_as(ACCOUNT, |e| e.get_password()).await;
         assert!(matches!(gone, Err(TwigError::Keyring(_))));
+    }
+
+    #[tokio::test]
+    async fn github_tokens_are_per_host() {
+        assert_eq!(github_account("GitHub.com"), "github-token");
+        assert_eq!(github_account("ghe.corp.io"), "github-token:ghe.corp.io");
+        remember("github-token:ghe.example", None);
+        assert_eq!(get_github_token("ghe.example").await.unwrap(), None);
     }
 }
