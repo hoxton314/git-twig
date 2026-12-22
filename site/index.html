@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twig: a fast, free Git GUI for Linux, macOS and Windows</title>
+<meta name="description" content="Twig is a free, open-source Git GUI client. Commit graph, line-level staging, interactive rebase and a conflict resolver in a 13 MB package. No account needed.">
+<link rel="canonical" href="https://hoxton314.github.io/git-twig/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-256.png">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1a1b26">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Twig">
+<meta property="og:title" content="Twig: a fast, free Git GUI for Linux, macOS and Windows">
+<meta property="og:description" content="Commit graph, line-level staging, interactive rebase and a conflict resolver. Open source, built with Rust and Tauri.">
+<meta property="og:url" content="https://hoxton314.github.io/git-twig/">
+<meta property="og:image" content="https://hoxton314.github.io/git-twig/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Twig, a fast Git GUI for Linux, macOS and Windows, showing its commit graph">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Twig",
+  "alternateName": ["git-twig", "Twig Git GUI"],
+  "description": "Free, open-source Git GUI client for Linux, macOS and Windows.",
+  "url": "https://hoxton314.github.io/git-twig/",
+  "image": "https://hoxton314.github.io/git-twig/social-preview.png",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Linux, macOS, Windows",
+  "datePublished": "2026-04-12",
+  "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+  "downloadUrl": "https://github.com/hoxton314/git-twig/releases/latest",
+  "sameAs": ["https://github.com/hoxton314/git-twig", "https://aur.archlinux.org/packages/twig-bin"],
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<style>
+:root {
+  --bg: #1a1b26; --surface: #1f2335; --raised: #24283b; --line: #343a55;
+  --text: #c0caf5; --strong: #e6eaff; --muted: #9aa5ce;
+  --blue: #7aa2f7; --green: #9ece6a; --amber: #e0af68; --on-blue: #1a1b26;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --rail: 5.5rem;
+}
+*, *::before { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 1.0625rem/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+a { color: var(--blue); text-underline-offset: .2em; }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 3px; }
+code, kbd { font-family: var(--mono); font-size: .9em; }
+kbd { border: 1px solid var(--line); border-radius: 4px; padding: .05em .4em; background: var(--raised); }
+img { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); }
+.wrap { max-width: 72rem; margin: 0 auto; padding: 0 1.5rem; }
+
+header.wrap { display: flex; align-items: center; gap: .7rem; padding-top: 1.25rem; padding-bottom: 1.25rem; }
+header img { width: 32px; border: 0; border-radius: 7px; }
+header strong { color: var(--strong); font-size: 1.15rem; }
+header nav { margin-left: auto; display: flex; gap: 1.4rem; }
+header nav a { color: var(--text); text-decoration: none; }
+header nav a:hover { color: var(--blue); }
+
+/* The page is one branch: a lane on the left, a commit at every section. */
+main { position: relative; }
+main::before {
+  content: ""; position: absolute; left: 1.5rem; top: 5.2rem; bottom: 5rem;
+  width: 4px; border-radius: 2px; background: var(--blue);
+}
+section { position: relative; padding: 3.5rem 0 1rem var(--rail); }
+section::before {
+  content: ""; position: absolute; left: -7px; top: 4.1rem;
+  width: 18px; height: 18px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 5px var(--bg);
+}
+h1 { color: var(--strong); font-size: clamp(2.1rem, 5.2vw, 3.7rem); line-height: 1.08; letter-spacing: -.028em; margin: 0 0 1.1rem; max-width: 17ch; text-wrap: balance; }
+h2 { color: var(--strong); font-size: clamp(1.5rem, 3vw, 2.1rem); line-height: 1.2; letter-spacing: -.018em; margin: 0 0 .8rem; text-wrap: balance; }
+h3 { color: var(--strong); font-size: 1.08rem; margin: 0 0 .3rem; }
+p { margin: 0 0 1rem; max-width: 64ch; }
+.lead { font-size: 1.2rem; max-width: 54ch; }
+.hero { padding-top: 3.2rem; }
+.hero::before { top: 4.1rem; background: var(--bg); border: 4px solid var(--blue); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem 1.4rem; margin: 1.6rem 0 .7rem; }
+.button { background: var(--blue); color: var(--on-blue); font-weight: 600; text-decoration: none; padding: .7rem 1.25rem; border-radius: 6px; }
+.button:hover { filter: brightness(1.08); }
+.small { color: var(--muted); font-size: .95rem; }
+.shot { margin: 2rem 0 0; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1.5rem; }
+figure { margin: 0; }
+figcaption { color: var(--muted); font-size: .95rem; margin-top: .6rem; }
+.facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.6rem 3rem; margin: 1.4rem 0 0; }
+.facts p { margin: 0; }
+ul { padding-left: 1.1rem; margin: 0 0 1rem; max-width: 64ch; }
+li { margin: .35rem 0; }
+li::marker { color: var(--green); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+th, td { text-align: left; padding: .7rem 1rem .7rem 0; border-top: 1px solid var(--line); vertical-align: top; }
+th { color: var(--strong); font-weight: 600; white-space: nowrap; width: 12rem; }
+details { border-top: 1px solid var(--line); padding: .85rem 0; max-width: 48rem; }
+details:last-of-type { border-bottom: 1px solid var(--line); }
+summary { cursor: pointer; color: var(--strong); font-weight: 600; }
+details p { margin: .6rem 0 0; }
+footer { color: var(--muted); font-size: .95rem; padding-top: 2.5rem; padding-bottom: 3rem; }
+footer p { max-width: none; }
+@media (max-width: 760px) {
+  :root { --rail: 2.2rem; }
+  .pair, .facts { grid-template-columns: 1fr; }
+  header nav { gap: 1rem; }
+  header nav .opt { display: none; }
+  th { width: auto; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <img src="icon.svg" alt="" width="32" height="32">
+  <strong>Twig</strong>
+  <nav aria-label="Main">
+    <a class="opt" href="#features">Features</a>
+    <a href="#install">Install</a>
+    <a class="opt" href="#questions">Questions</a>
+    <a href="https://github.com/hoxton314/git-twig">GitHub</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>A fast, free Git GUI for Linux, macOS and Windows</h1>
+    <p class="lead">Twig shows your history as a graph, stages down to the single line and untangles rebases and conflicts, without an account or a subscription.</p>
+    <div class="actions">
+      <a class="button" href="https://github.com/hoxton314/git-twig/releases/latest">Download Twig</a>
+      <a href="https://github.com/hoxton314/git-twig">View the source on GitHub</a>
+    </div>
+    <p class="small">On Arch Linux: <code>yay -S twig-bin</code>. <a href="#install">All packages</a></p>
+    <img class="shot" src="screenshots/01-main.png" width="1280" height="800" fetchpriority="high" alt="Twig main window: branches on the left, commit graph in the middle, a syntax-highlighted diff below and the commit box on the right">
+  </section>
+
+  <section>
+    <h2>Light on your machine, strict about Git</h2>
+    <div class="facts">
+      <div><h3>Small download</h3><p>The Debian package is about 13 MB and the Windows installer about 6 MB. The backend is native Rust, and the window uses your system's web view instead of shipping a browser.</p></div>
+      <div><h3>Built for big histories</h3><p>The graph loads history in pages, so repositories with hundreds of thousands of commits stay responsive.</p></div>
+      <div><h3>At home on Wayland</h3><p>Linux comes first. Twig runs natively on Wayland, including on NVIDIA, and on X11.</p></div>
+      <div><h3>Your own Git does the writing</h3><p>Every change goes through the <code>git</code> you already have, so hooks, LFS, commit signing and credential helpers behave as they do in the terminal.</p></div>
+    </div>
+  </section>
+
+  <section id="features">
+    <h2>Rewrite history without holding your breath</h2>
+    <p>Drag commits into order and choose pick, reword, edit, squash, fixup or drop with one key per row. If you change your mind, the undo history lists every move of HEAD and takes you back in one click.</p>
+    <p>Cherry-pick, revert, squash and reset work from the graph, on ranges too. Bisect marks good and bad commits right where you see them.</p>
+    <img class="shot" loading="lazy" src="screenshots/03-rebase.png" width="1280" height="800" alt="Interactive rebase dialog with pick, squash, fixup and drop chosen per commit">
+  </section>
+
+  <section>
+    <h2>Resolve conflicts in the same window</h2>
+    <p>A banner tells you which merge, rebase or cherry-pick is in progress, with Continue, Skip and Abort. For each file, take one side, combine hunks in a three-way view, edit the text, or open your own merge tool.</p>
+    <img class="shot" loading="lazy" src="screenshots/04-conflict.png" width="1280" height="800" alt="Conflict resolver with ours, theirs, both and base options for each hunk">
+  </section>
+
+  <section>
+    <h2>Find anything from the keyboard</h2>
+    <p>Press <kbd>Ctrl</kbd> <kbd>K</kbd> for any action, branch, tab or repository. Every shortcut can be changed.</p>
+    <div class="pair">
+      <figure><img loading="lazy" src="screenshots/02-palette.png" width="1280" height="800" alt="Command palette open over the commit graph"><figcaption>The command palette ranks what you used recently first.</figcaption></figure>
+      <figure><img loading="lazy" src="screenshots/06-search.png" width="1280" height="800" alt="Code search results grouped by file"><figcaption>Code search covers the working tree or any commit, with regex and path filters.</figcaption></figure>
+    </div>
+    <figure class="shot"><img loading="lazy" src="screenshots/05-blame.png" width="1280" height="800" alt="Blame view grouped by commit with an age heat bar"><figcaption>Blame follows renames, colours lines by age and can step back to the line's previous revision.</figcaption></figure>
+  </section>
+
+  <section>
+    <h2>And the rest of the working day</h2>
+    <ul>
+      <li>Stage, unstage or discard files, hunks or selected lines.</li>
+      <li>Pull and merge requests from GitHub, GitLab and Gitea, self-hosted servers included: browse files and checks, check them out, open new ones.</li>
+      <li>GPG and SSH commit signing, set up from Settings.</li>
+      <li>Stashes, submodules, worktrees and Git LFS, each with its own panel.</li>
+      <li>Many repositories in tabs, windows and groups, with fetch or pull for all of them at once.</li>
+      <li>Dark, light and custom themes, in English and Polish.</li>
+    </ul>
+    <figure class="shot"><img loading="lazy" src="screenshots/07-light.png" width="1280" height="800" alt="Twig main window in the light theme"><figcaption>The light theme. Accent colour, fonts and every other colour can be changed too.</figcaption></figure>
+  </section>
+
+  <section id="install">
+    <h2>Install</h2>
+    <div class="scroll"><table>
+      <tr><th scope="row">Arch Linux</th><td><code>yay -S twig-bin</code> from the <a href="https://aur.archlinux.org/packages/twig-bin">AUR</a></td></tr>
+      <tr><th scope="row">Debian, Ubuntu</th><td><a href="https://github.com/hoxton314/git-twig/releases/latest"><code>.deb</code></a> for x86_64 and ARM64</td></tr>
+      <tr><th scope="row">Fedora, openSUSE</th><td><a href="https://github.com/hoxton314/git-twig/releases/latest"><code>.rpm</code></a> for x86_64 and ARM64</td></tr>
+      <tr><th scope="row">Any other Linux</th><td><a href="https://github.com/hoxton314/git-twig/releases/latest"><code>.AppImage</code></a>, about 90 MB because it brings its own libraries</td></tr>
+      <tr><th scope="row">macOS</th><td><a href="https://github.com/hoxton314/git-twig/releases/latest">Universal <code>.dmg</code></a> for Intel and Apple Silicon</td></tr>
+      <tr><th scope="row">Windows</th><td><a href="https://github.com/hoxton314/git-twig/releases/latest"><code>-setup.exe</code></a> installer</td></tr>
+    </table></div>
+    <p class="small">The macOS and Windows builds are not code-signed yet, so the first launch shows a security prompt. Except on Arch, Twig updates itself from inside the app.</p>
+  </section>
+
+  <section id="questions">
+    <h2>Questions</h2>
+    <details open><summary>Is Twig really free?</summary><p>Yes, including for commercial work and private repositories. The code is open source under the AGPL-3.0 license, and there is no paid tier.</p></details>
+    <details><summary>Can I use it instead of GitKraken?</summary><p>If you want a commit graph, visual staging, interactive rebase and conflict resolution on Linux, macOS or Windows, yes. Twig opens ordinary Git repositories, so you can try it next to your current client without converting anything.</p></details>
+    <details><summary>Do I need an account? Does it collect data?</summary><p>No account and no telemetry. You only sign in if you want pull requests and CI status from GitHub, GitLab or Gitea, and those tokens stay in your system keyring.</p></details>
+    <details><summary>Is this the Twig template engine, or another Git client called Twig?</summary><p>Neither. This is the <code>hoxton314/git-twig</code> project, first released in April 2026 and packaged as <code>twig-bin</code> on the AUR. It is not affiliated with the PHP template engine or with other tools that share the name.</p></details>
+    <details><summary>Where do I report a bug or ask for a feature?</summary><p>On <a href="https://github.com/hoxton314/git-twig/issues">GitHub issues</a>. Pull requests are welcome too.</p></details>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p>Twig is open source under <a href="https://github.com/hoxton314/git-twig/blob/main/LICENSE">AGPL-3.0</a>. <a href="https://github.com/hoxton314/git-twig/releases">Release notes</a> · <a href="https://github.com/hoxton314/git-twig/blob/main/ROADMAP.md">Roadmap</a></p>
+</footer>
+</body>
+</html>
