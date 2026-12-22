@@ -40,6 +40,8 @@ await scenario("Changes", {
       const [unstage] = await app.s.waitFor('.file-item.selected button[aria-label="Unstage file"]');
       await app.s.click(unstage);
       await until(() => repo.status().includes('?? "new file.txt"'), "new file.txt unstaged");
+      // Git is done before the list is: until it moves, the row still has the staged menu.
+      await app.s.waitFor('.file-item.selected button[aria-label="Stage file"]');
       assertEqual(read("new file.txt"), "new\n", "new file.txt on disk");
     });
 
