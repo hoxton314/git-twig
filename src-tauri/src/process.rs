@@ -28,6 +28,18 @@ pub(crate) fn appimage_dir() -> Option<PathBuf> {
     exe.starts_with(&dir).then_some(dir)
 }
 
+/// Whether `path` lies in an AppImage: the one at `appdir`, or another one
+/// whose AppRun changed the environment before ours. After an in-app update
+/// the new version is started by the old one, so it inherits the old
+/// version's library paths behind its own.
+fn in_appimage(path: &Path, appdir: &Path) -> bool {
+    path.starts_with(appdir)
+        || path.components().any(|c| {
+            let name = c.as_os_str().to_string_lossy();
+            name.starts_with(".mount_") || name.starts_with("appimage_extracted_")
+        })
+}
+
 /// Environment changes that hide the AppImage at `appdir` from child
 /// processes: `(name, new value)`, `None` meaning "unset".
 ///
@@ -55,7 +67,7 @@ fn unbundled_env(
         }
         let kept: Vec<PathBuf> = entries
             .into_iter()
-            .filter(|p| !p.as_os_str().is_empty() && !p.starts_with(appdir))
+            .filter(|p| !p.as_os_str().is_empty() && !in_appimage(p, appdir))
             .collect();
         let kept = (!kept.is_empty()).then(|| std::env::join_paths(kept).ok()).flatten();
         out.push((key, kept));
@@ -124,6 +136,31 @@ mod tests {
             ("GDK_BACKEND".into(), None),
         ];
         assert_eq!(out, expect);
+    }
+
+    /// An in-app update: the old version (mounted or extracted) starts the
+    /// new one, whose AppRun puts its own paths in front of the old ones.
+    #[cfg(unix)]
+    #[test]
+    fn children_do_not_see_the_version_before_an_update() {
+        for (new, old) in [
+            ("/tmp/.mount_TwigNew", "/tmp/.mount_TwigOld"),
+            ("/tmp/appimage_extracted_0b", "/tmp/appimage_extracted_0a"),
+        ] {
+            let vars = [
+                ("LD_LIBRARY_PATH", format!("{new}/usr/lib/:{old}/usr/lib/:{old}/lib64/")),
+                ("PATH", format!("{new}/usr/bin/:{old}/usr/bin/:/usr/local/bin:/usr/bin")),
+            ];
+            let out = unbundled_env(
+                vars.iter().map(|(k, v)| (OsString::from(k), OsString::from(v))),
+                Path::new(new),
+            );
+            let expect: Vec<(OsString, Option<OsString>)> = vec![
+                ("LD_LIBRARY_PATH".into(), None),
+                ("PATH".into(), Some("/usr/local/bin:/usr/bin".into())),
+            ];
+            assert_eq!(out, expect);
+        }
     }
 
     /// App code before its `#[cfg(test)]` module.
