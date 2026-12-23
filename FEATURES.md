@@ -571,6 +571,7 @@ Settings auto-save; most diff/graph options can be **overridden per repository**
 - **In-app updater** (.deb, .rpm, AppImage, macOS, Windows): check now, release notes, download
   progress, "Update & Restart", "Later", **skip this version** (and stop skipping), check on
   startup.
+- The Flatpak bundle can't replace itself: it shows the new version and opens the download page.
 - Detects package-manager installs (e.g. AUR) and dev builds and leaves updates to them.
 
 ---
@@ -586,8 +587,8 @@ Settings auto-save; most diff/graph options can be **overridden per repository**
 
 - Linux (Wayland-first, X11 too), macOS (universal Intel + Apple Silicon) and Windows.
 - Automatic WebKitGTK workarounds for Wayland and NVIDIA GPUs.
-- Packages: AUR (`twig-bin`), `.deb` and `.rpm` (x86_64 and ARM64), AppImage, macOS `.dmg`,
-  Windows installer; Flatpak manifest.
+- Packages: AUR (`twig-bin`), `.deb` and `.rpm` (x86_64 and ARM64), AppImage, Flatpak
+  bundles, macOS `.dmg`, Windows installer.
 - Small footprint (about 13 MB `.deb`, 6 MB Windows installer).
 - Reads via libgit2 in-process; all writes go through the system `git`, so hooks, LFS, signing and
   credential helpers behave exactly as on the command line.
