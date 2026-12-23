@@ -22,6 +22,8 @@
   import { groupMenuItems } from "../../lib/groupMenu";
   import { toast, toastError } from "../../lib/stores/toasts";
   import { t, tr, type MessageKey } from "../../lib/i18n";
+  import { roving } from "../../lib/a11y/roving";
+  import { containFocus } from "../../lib/a11y/focus";
 
   /** Section titles from repoMenu.ts → their messages. */
   const SECTION_TITLES: Record<string, MessageKey> = {
@@ -273,6 +275,9 @@
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       handleSelectTab(path);
+    } else if (e.key === "Delete") {
+      e.preventDefault();
+      void closeTab(path);
     } else if (e.altKey && e.shiftKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
       // Keyboard reordering of the focused tab.
       e.preventDefault();
@@ -346,10 +351,11 @@
 
 <svelte:window onkeydown={handleMenuKeydown} />
 
-<div class="tab-bar" data-tauri-drag-region role="tablist" aria-label={$t("tabs.openRepos")} bind:this={tabBarEl}>
+<div class="tab-bar" data-tauri-drag-region bind:this={tabBarEl}>
   <button
     class="home-btn"
     class:active={homeActive}
+    aria-current={homeActive ? "page" : undefined}
     onclick={() => { $activeRepoPath = null; $currentView = "repos"; }}
     title={withShortcut($t("tabs.home"), keys["go_home"])}
     aria-label={$t("tabs.home")}
@@ -357,7 +363,16 @@
     <House size={15} />
   </button>
 
+  <!-- No tabs, no list: an empty tablist would be announced for nothing. -->
+  {#if repos.length > 0}
+  <div
+    class="tabs"
+    role="tablist"
+    aria-label={$t("tabs.openRepos")}
+    use:roving={{ items: ".tab", orientation: "horizontal", current: ".active" }}
+  >
   {#each repos as [path, info] (path)}
+    <!-- svelte-ignore a11y_interactive_supports_focus (tabindex is set by use:roving) -->
     <div
       class="tab"
       class:active={active === path}
@@ -370,7 +385,7 @@
       onkeydown={(e) => onTabKeydown(e, path)}
       role="tab"
       aria-selected={active === path}
-      tabindex="0"
+      aria-keyshortcuts="Delete"
       title={$t("tabs.tabTitle", { path })}
     >
       {#if $favoritePaths.has(path)}
@@ -382,16 +397,22 @@
       {#if info.head_name}
         <span class="tab-branch">{info.head_name}</span>
       {/if}
-      <button
+      <!-- For the mouse only, and no button: a tab can't contain one for
+           assistive technology. From the keyboard: Delete, the menu or the
+           shortcut. -->
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+      <span
         class="tab-close"
+        aria-hidden="true"
         onclick={(e) => handleCloseTab(e, path)}
-        title={withShortcut($t("tabs.closeTab"), active === path ? keys["close_tab"] : undefined)}
-        aria-label={$t("tabs.closeNamed", { name: info.name })}
+        title={withShortcut($t("tabs.closeNamed", { name: info.name }), active === path ? keys["close_tab"] : undefined)}
       >
         <X size={12} />
-      </button>
+      </span>
     </div>
   {/each}
+  </div>
+  {/if}
 
   <button
     class="tab-new"
@@ -399,7 +420,7 @@
     onclick={toggleMenu}
     title={withShortcut($t("tabs.addRepo"), keys["open_repo"])}
     aria-label={$t("tabs.addRepo")}
-    aria-haspopup="menu"
+    aria-haspopup="dialog"
     aria-expanded={showMenu}
   >
     <Plus size={16} />
@@ -410,6 +431,7 @@
   <button
     class="settings-btn"
     class:active={view === "settings"}
+    aria-current={view === "settings" ? "page" : undefined}
     onclick={openSettings}
     title={withShortcut($t("tabs.settings"), keys["go_settings"])}
     aria-label={$t("tabs.settings")}
@@ -428,7 +450,7 @@
   <div class="tab-menu-backdrop" onclick={() => (showMenu = false)}>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <div class="tab-menu" role="menu" tabindex="-1" style="left: {menuLeft}px; top: {menuTop}px; max-width: {MENU_WIDTH}px" onclick={(e) => e.stopPropagation()}>
+    <div class="tab-menu" role="dialog" aria-label={$t("tabs.addRepo")} tabindex="-1" use:containFocus style="left: {menuLeft}px; top: {menuTop}px; max-width: {MENU_WIDTH}px; max-height: calc(100vh - {menuTop + 8}px)" onclick={(e) => e.stopPropagation()}>
       <div class="tab-menu-search">
         <Search size={13} />
         <input
@@ -437,6 +459,9 @@
           onkeydown={onSearchKeydown}
           placeholder={$t("tabs.searchPlaceholder")}
           aria-label={$t("tabs.searchLabel")}
+          role="combobox"
+          aria-expanded="true"
+          aria-autocomplete="list"
           aria-controls="tab-menu-results"
           aria-activedescendant={selectedIdx >= 0 ? `tab-menu-row-${selectedIdx}` : undefined}
           spellcheck="false"
@@ -445,18 +470,22 @@
       </div>
       <div class="tab-menu-results" id="tab-menu-results" role="listbox" aria-label={$t("tabs.repositories")} bind:this={menuListEl}>
         {#each menuSections as section, si (section.title)}
-          <div class="tab-menu-section">{$t(SECTION_TITLES[section.title] ?? "tabs.repositories")}</div>
+          <div role="group" aria-labelledby="tab-menu-section-{si}">
+          <div class="tab-menu-section" id="tab-menu-section-{si}" role="presentation">{$t(SECTION_TITLES[section.title] ?? "tabs.repositories")}</div>
           {#each section.rows as row, ri (row.path)}
             {@const idx = sectionStart[si] + ri}
-            <button
+            <!-- The focus stays in the search field (aria-activedescendant). -->
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus -->
+            <div
               class="tab-menu-item"
+              class:disabled={row.missing}
               class:tab-menu-item-open={row.open || row.missing}
               class:tab-menu-item-selected={idx === selectedIdx}
               id="tab-menu-row-{idx}"
               data-row={idx}
               role="option"
               aria-selected={idx === selectedIdx}
-              disabled={row.missing}
+              aria-disabled={row.missing || undefined}
               title={row.kind === "group" ? $t("tabs.openGroup", { name: row.name, repos: $t("tabs.repoCount", { count: row.count ?? 0 }) }) : row.missing ? $t("tabs.folderNotFound", { path: row.path }) : row.path}
               onclick={() => activateRow(row)}
               onmousemove={() => { if (!row.missing) selectedPath = row.path; }}
@@ -464,8 +493,9 @@
               {#if row.kind === "favorite"}<Pin size={14} />{:else if row.kind === "recent"}<History size={14} />{:else}<GitBranch size={14} />{/if}
               <span class="tab-menu-repo-name">{#each highlightRuns(row.name, row.nameHits) as run, k (k)}{#if run.hit}<mark>{run.text}</mark>{:else}{run.text}{/if}{/each}</span>
               {#if row.kind === "group"}<span class="tab-menu-repo-branch">{$t("tabs.repoCount", { count: row.count ?? 0 })}</span>{:else if row.missing}<span class="tab-menu-repo-branch">{$t("tabs.missing")}</span>{:else if row.open}<span class="tab-menu-repo-branch">{$t("tabs.open")}</span>{:else if row.branch}<span class="tab-menu-repo-branch">{row.branch}</span>{/if}
-            </button>
+            </div>
           {/each}
+          </div>
         {/each}
         {#if menuRows.length === 0}
           <div class="tab-menu-empty">
@@ -529,6 +559,11 @@
     display: none;
   }
 
+  .tabs {
+    display: flex;
+    height: 100%;
+  }
+
   .home-btn {
     display: flex;
     align-items: center;
@@ -551,8 +586,8 @@
 
   .home-btn.active {
     background: var(--color-surface-elevated);
-    color: var(--color-accent);
-    box-shadow: inset 0 -2px 0 var(--color-accent);
+    color: var(--ink-accent);
+    box-shadow: inset 0 -2px 0 var(--ink-accent);
   }
 
   .tab {
@@ -580,7 +615,7 @@
   .tab.active {
     background: var(--color-surface-elevated);
     color: var(--color-text-primary);
-    box-shadow: inset 0 -2px 0 var(--color-accent);
+    box-shadow: inset 0 -2px 0 var(--ink-accent);
   }
 
   .tab.dragging {
@@ -589,7 +624,7 @@
   }
 
   .tab :global(.tab-pin) {
-    color: var(--color-accent);
+    color: var(--ink-accent);
     flex-shrink: 0;
   }
 
@@ -601,7 +636,7 @@
   }
 
   .tab-branch {
-    color: var(--color-accent);
+    color: var(--ink-accent);
     font-family: var(--font-mono);
     font-size: 11px;
     max-width: 160px;
@@ -613,15 +648,15 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 18px;
-    height: 18px;
+    width: 24px;
+    height: 24px;
     border: none;
     border-radius: 3px;
     background: transparent;
     color: var(--color-text-muted);
     cursor: pointer;
     padding: 0;
-    margin-left: 4px;
+    margin: 0 -6px 0 0;
   }
 
   .tab-close:hover {
@@ -642,7 +677,7 @@
   }
 
   .tab-new:hover {
-    color: var(--color-accent);
+    color: var(--ink-accent);
     background: var(--color-surface);
   }
 
@@ -657,6 +692,8 @@
     top: var(--tab-height);
     z-index: 101;
     min-width: 200px;
+    box-sizing: border-box;
+    overflow-y: auto;
     padding: 4px;
     background: var(--color-surface);
     border: 1px solid var(--color-border);
@@ -669,6 +706,7 @@
     align-items: center;
     gap: 8px;
     width: 100%;
+    box-sizing: border-box;
     padding: 8px 10px;
     border: none;
     border-radius: 4px;
@@ -685,10 +723,10 @@
   }
 
   .tab-menu-item-open {
-    opacity: 0.5;
+    color: var(--color-text-muted);
   }
 
-  .tab-menu-item:disabled {
+  .tab-menu-item.disabled {
     cursor: default;
   }
 
@@ -721,14 +759,15 @@
   }
 
   .tab-menu-search:focus-within {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
+    box-shadow: inset 0 0 0 1px var(--ink-accent);
   }
 
   .tab-menu-search input {
     flex: 1;
     min-width: 0;
     border: none;
-    outline: none;
+    outline: none; /* focus: shown by the box around it */
     background: transparent;
     color: var(--color-text-primary);
     font-size: 12px;
@@ -741,12 +780,12 @@
 
   .tab-menu-item-selected {
     background: var(--color-surface-elevated);
-    box-shadow: inset 2px 0 0 var(--color-accent);
+    box-shadow: inset 2px 0 0 var(--ink-accent);
   }
 
   .tab-menu-repo-name :global(mark) {
     background: transparent;
-    color: var(--color-accent);
+    color: var(--ink-accent);
     font-weight: 600;
   }
 
@@ -766,7 +805,7 @@
   .tab-menu-repo-branch {
     font-size: 10px;
     font-family: var(--font-mono);
-    color: var(--color-accent);
+    color: var(--ink-accent);
     flex-shrink: 1;
     min-width: 0;
     max-width: 45%;
@@ -807,7 +846,7 @@
 
   .settings-btn.active {
     background: var(--color-surface-elevated);
-    color: var(--color-accent);
-    box-shadow: inset 0 -2px 0 var(--color-accent);
+    color: var(--ink-accent);
+    box-shadow: inset 0 -2px 0 var(--ink-accent);
   }
 </style>

@@ -18,6 +18,7 @@
   } from "../../lib/stores/fileviews";
   import { activeRepoPath } from "../../lib/stores/repos";
   import { onAction } from "../../lib/keybindings";
+  import { roving } from "../../lib/a11y/roving";
   import * as tauri from "../../lib/tauri";
   import { History, ScanLine } from "lucide-svelte";
   import { t } from "../../lib/i18n";
@@ -69,7 +70,8 @@
   <Modal open={view !== null} title={title} onclose={closeFileView} width="min(1320px, 95vw)">
     {#if view}
       <div class="file-view">
-        <div class="tabs" role="tablist">
+        <div class="tabs">
+          <div class="tablist" role="tablist" aria-label={view.path} use:roving={{ items: '[role="tab"]', orientation: "horizontal", current: ".active" }}>
           <button
             role="tab"
             class="tab"
@@ -88,6 +90,7 @@
           >
             <ScanLine size={13} /> {$t("blame.tab")}
           </button>
+          </div>
           <span class="full-path" title={view.path}>{view.path}</span>
         </div>
         <div class="pane">
@@ -128,6 +131,11 @@
     flex-shrink: 0;
   }
 
+  .tablist {
+    display: flex;
+    gap: 2px;
+  }
+
   .tab {
     display: inline-flex;
     align-items: center;
@@ -147,7 +155,7 @@
 
   .tab.active {
     color: var(--color-text-primary);
-    border-bottom-color: var(--color-accent);
+    border-bottom-color: var(--ink-accent);
   }
 
   .full-path {

@@ -96,7 +96,7 @@
   }
 
   .thread:not(.resolved) {
-    border-left: 3px solid var(--color-accent);
+    border-left: 3px solid var(--ink-accent);
   }
 
   .head,
@@ -121,7 +121,7 @@
 
   button.place,
   .link {
-    color: var(--color-accent);
+    color: var(--ink-accent);
     cursor: pointer;
   }
 

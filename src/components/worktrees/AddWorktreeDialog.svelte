@@ -154,7 +154,7 @@
           placeholder={$t("worktrees.locationPlaceholder")}
           spellcheck="false"
         />
-        <button type="button" class="btn" onclick={browse} title={$t("worktrees.chooseParentShort")}>
+        <button type="button" class="btn" onclick={browse} title={$t("worktrees.chooseParentShort")} aria-label={$t("worktrees.chooseParentShort")}>
           <FolderOpen size={14} />
         </button>
       </div>
@@ -166,7 +166,7 @@
     </label>
 
     {#if error}
-      <pre class="error">{error}</pre>
+      <pre class="error" role="alert">{error}</pre>
     {/if}
 
     <div class="buttons">
@@ -228,7 +228,7 @@
   }
 
   .seg label:has(input:focus-visible) {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--ink-accent);
     outline-offset: -2px;
   }
 
@@ -254,8 +254,7 @@
 
   .field input:focus,
   .field select:focus {
-    border-color: var(--color-accent);
-    outline: none;
+    border-color: var(--ink-accent);
   }
 
   .field small {
@@ -316,7 +315,7 @@
 
   .btn.primary {
     background: var(--color-accent);
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
     color: var(--color-on-accent);
   }
 

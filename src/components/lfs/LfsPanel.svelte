@@ -253,7 +253,7 @@
   .row { display: flex; align-items: center; gap: 8px; padding: 4px 8px; }
   .row + .row { border-top: 1px solid var(--color-border); }
   .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .badge { font-size: 10px; padding: 0 5px; border: 1px solid currentColor; border-radius: 3px; color: var(--color-accent); }
+  .badge { font-size: 10px; padding: 0 5px; border: 1px solid currentColor; border-radius: 3px; color: var(--ink-accent); }
   .mine { color: var(--color-diff-add-text); }
   .add { display: flex; align-items: center; gap: 8px; }
   .add input:not([type]), .add input[placeholder] {
@@ -266,9 +266,8 @@
     color: var(--color-text-primary);
     font-family: var(--font-mono);
     font-size: 12px;
-    outline: none;
   }
-  .add input[placeholder]:focus { border-color: var(--color-accent); }
+  .add input[placeholder]:focus { border-color: var(--ink-accent); }
   .check { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--color-text-muted); cursor: pointer; }
   .check input { margin: 0; accent-color: var(--color-accent); }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -284,9 +283,9 @@
     font-size: 12px;
     cursor: pointer;
   }
-  .btn:hover:not(:disabled) { border-color: var(--color-accent); }
+  .btn:hover:not(:disabled) { border-color: var(--ink-accent); }
   .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-  .icon-btn { display: flex; background: none; border: none; padding: 2px; color: var(--color-text-muted); cursor: pointer; }
+  .icon-btn { display: flex; align-items: center; justify-content: center; background: none; border: none; padding: 2px; color: var(--color-text-muted); cursor: pointer; }
   .icon-btn:hover:not(:disabled) { color: var(--color-text-primary); }
   .placeholder { width: 17px; height: 17px; cursor: help; }
   :global(.lfs .spinner) { animation: spin 1s linear infinite; }

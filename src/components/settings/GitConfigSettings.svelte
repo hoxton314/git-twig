@@ -160,6 +160,7 @@
             class="text-input"
             placeholder={$t("gitconfig.userNamePlaceholder")}
             value={userName}
+            aria-label={$t("gitconfig.userName")}
             onchange={(e) => { userName = e.currentTarget.value.trim(); scheduleGitConfigSave(); }}
           />
         </div>
@@ -176,6 +177,7 @@
             class="text-input"
             placeholder={$t("gitconfig.emailPlaceholder")}
             value={userEmail}
+            aria-label={$t("gitconfig.email")}
             onchange={(e) => { userEmail = e.currentTarget.value.trim(); scheduleGitConfigSave(); }}
           />
         </div>
@@ -193,6 +195,7 @@
         <div class="setting-control">
           <select
             value={pullRebase}
+            aria-label={$t("gitconfig.pullStrategy")}
             onchange={(e) => { pullRebase = e.currentTarget.value as typeof pullRebase; scheduleGitConfigSave(); }}
           >
             {#each pullOptions as opt (opt.value)}
@@ -323,9 +326,9 @@
     </div>
 
     {#if saveError}
-      <div class="notice error">{saveError}</div>
+      <div class="notice error" role="alert">{saveError}</div>
     {:else if saving}
-      <div class="notice saving">{$t("gitconfig.saving")}</div>
+      <div class="notice saving" role="status">{$t("gitconfig.saving")}</div>
     {/if}
   {/if}
 </div>
@@ -447,8 +450,7 @@
   }
 
   .text-input:focus {
-    outline: none;
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .text-input {
@@ -481,7 +483,7 @@
 
   .notice.saving {
     background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-    color: var(--color-accent);
+    color: var(--ink-accent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 20%, transparent);
   }
 

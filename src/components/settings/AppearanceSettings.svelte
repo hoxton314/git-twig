@@ -2,9 +2,16 @@
   import { Check } from "lucide-svelte";
   import CustomThemes from "./CustomThemes.svelte";
   import { t, type MessageKey } from "../../lib/i18n";
+  import { roving } from "../../lib/a11y/roving";
+  import { shortcutLabels } from "../../lib/keybindings";
+  import { ZOOM_LEVELS, validZoom } from "../../lib/zoom";
   import { globalSettings, updateGlobalSettings, cssFontFamily, UI_FONT_FALLBACK, MONO_FONT_FALLBACK } from "../../lib/stores/settings";
 
   const s = $derived($globalSettings);
+
+  const zoom = $derived(validZoom(s.zoom_percent));
+  /** The levels, plus the current value when the settings file has another one. */
+  const zoomLevels = $derived([...new Set<number>([...ZOOM_LEVELS, zoom])].sort((a, b) => a - b));
 
   const accentColors: { value: string; key: MessageKey }[] = [
     { value: "#7aa2f7", key: "settings.appearance.blue" },
@@ -84,7 +91,7 @@
         <span class="label-hint">{$t("settings.appearance.accentHint")}</span>
       </div>
       <div class="setting-control">
-        <div class="color-swatches" role="radiogroup" aria-labelledby="accent-label">
+        <div class="color-swatches" role="radiogroup" aria-labelledby="accent-label" use:roving={{ items: '[role="radio"]', orientation: "horizontal", current: '[aria-checked="true"]' }}>
           {#each accentColors as color (color.value)}
             {@const selected = s.accent_color.toLowerCase() === color.value}
             <button
@@ -103,6 +110,30 @@
             </button>
           {/each}
         </div>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-label">
+        <label class="label-text" for="zoom-select">{$t("settings.appearance.zoom")}</label>
+        <span class="label-hint">
+          {#if $shortcutLabels.zoom_in && $shortcutLabels.zoom_out}
+            {$t("settings.appearance.zoomHint", { in: $shortcutLabels.zoom_in, out: $shortcutLabels.zoom_out })}
+          {:else}
+            {$t("settings.appearance.zoomHintPlain")}
+          {/if}
+        </span>
+      </div>
+      <div class="setting-control">
+        <select
+          id="zoom-select"
+          value={zoom}
+          onchange={(e) => updateGlobalSettings({ zoom_percent: Number(e.currentTarget.value) })}
+        >
+          {#each zoomLevels as level (level)}
+            <option value={level}>{$t("settings.appearance.percent", { value: level })}</option>
+          {/each}
+        </select>
       </div>
     </div>
 
@@ -320,8 +351,7 @@
   }
 
   input[type="text"]:focus {
-    outline: none;
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .font-preview {

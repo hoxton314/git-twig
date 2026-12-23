@@ -95,7 +95,7 @@
   }
 
   .pending {
-    color: var(--color-lane-2);
+    color: var(--ink-lane-2);
   }
 
   .neutral,

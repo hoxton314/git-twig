@@ -80,11 +80,16 @@
             onkeydown={onKeydown}
             placeholder={$t("branches.filterRemotePlaceholder")}
             aria-label={$t("branches.filterRemote")}
+            role="combobox"
+            aria-expanded={shown.length > 0}
+            aria-autocomplete="list"
             aria-controls="upstream-options"
+            aria-activedescendant={selected && shown.some((r) => r.name === selected) ? optionId(selected) : undefined}
             spellcheck="false"
           />
         </div>
-        <div class="options" id="upstream-options" role="listbox" aria-label={$t("branches.remoteBranches")}>
+        {#if shown.length === 0}<div class="empty">{$t("branches.noMatches")}</div>{/if}
+        <div class="options" class:none={shown.length === 0} id="upstream-options" role="listbox" aria-label={$t("branches.remoteBranches")}>
           {#each shown as r (r.name)}
             <div
               id={optionId(r.name)}
@@ -103,8 +108,6 @@
               <span class="opt-name">{r.name}</span>
               {#if r.name === branch.upstream}<span class="tag">{$t("branches.current")}</span>{/if}
             </div>
-          {:else}
-            <div class="empty">{$t("branches.noMatches")}</div>
           {/each}
         </div>
       {/if}
@@ -137,7 +140,7 @@
   }
 
   .desc strong {
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 
   .empty {
@@ -159,7 +162,8 @@
   }
 
   .search:focus-within {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
+    box-shadow: inset 0 0 0 1px var(--ink-accent);
   }
 
   .search input {
@@ -170,7 +174,11 @@
     background: transparent;
     color: var(--color-text-primary);
     font-size: 12px;
-    outline: none;
+    outline: none; /* focus: shown by the box around it */
+  }
+
+  .options.none {
+    display: none;
   }
 
   .options {
@@ -209,7 +217,11 @@
 
   .tag {
     font-size: 10px;
-    opacity: 0.7;
+    color: var(--color-text-muted);
+  }
+
+  .option.selected .tag {
+    color: inherit;
   }
 
   .actions {

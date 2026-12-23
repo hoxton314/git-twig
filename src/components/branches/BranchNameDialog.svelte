@@ -82,10 +82,11 @@
       placeholder={$t("branches.name")}
       aria-label={$t("branches.name")}
       aria-invalid={!!error}
+      aria-describedby={error ? "branch-name-error" : undefined}
       spellcheck="false"
       autocomplete="off"
     />
-    {#if error}<p class="error">{error}</p>{/if}
+    {#if error}<p class="error" id="branch-name-error" role="alert">{error}</p>{/if}
     {#if showCheckout}
       <label class="checkbox">
         <input type="checkbox" bind:checked={checkout} />
@@ -123,11 +124,10 @@
     background: var(--color-bg);
     color: var(--color-text-primary);
     font-size: 13px;
-    outline: none;
   }
 
   input:not([type="checkbox"]):focus {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   input[aria-invalid="true"] {

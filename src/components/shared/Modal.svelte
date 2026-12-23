@@ -8,6 +8,7 @@
   import { X } from "lucide-svelte";
   import { onMount } from "svelte";
   import { t } from "../../lib/i18n";
+  import { focusables, trapTab } from "../../lib/a11y/focus";
 
   interface Props {
     open: boolean;
@@ -23,16 +24,6 @@
   const titleId = `modal-title-${Math.random().toString(36).slice(2, 10)}`;
 
   let card = $state<HTMLDivElement | null>(null);
-
-  const FOCUSABLE =
-    'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-  function focusables(): HTMLElement[] {
-    if (!card) return [];
-    return Array.from(card.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-      (el) => el.offsetParent !== null || el === document.activeElement,
-    );
-  }
 
   // Keep this modal's presence in the shared stack in sync with `open`.
   $effect(() => {
@@ -54,7 +45,7 @@
       if (el.contains(document.activeElement)) return;
       // Prefer the first form field; otherwise focus the dialog itself rather
       // than a button, so a stray Enter can't trigger e.g. "Merge".
-      const field = focusables().find((f) => /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName));
+      const field = focusables(el).find((f) => /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName));
       (field ?? el).focus();
     });
     return () => {
@@ -72,24 +63,7 @@
       return;
     }
     // Trap Tab focus within the topmost dialog.
-    if (e.key === "Tab" && card) {
-      const items = focusables();
-      if (items.length === 0) {
-        e.preventDefault();
-        card.focus();
-        return;
-      }
-      const first = items[0];
-      const last = items[items.length - 1];
-      const active = document.activeElement;
-      if (e.shiftKey && (active === first || !card.contains(active))) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && (active === last || !card.contains(active))) {
-        e.preventDefault();
-        first.focus();
-      }
-    }
+    if (card) trapTab(e, card);
   }
 
   // Only close when the press *started* on the backdrop too; otherwise a text
@@ -161,7 +135,7 @@
     flex-direction: column;
     max-height: calc(100vh - 80px);
     overflow: hidden;
-    outline: none;
+    outline: none; /* focus: a container: focused only when it has no field */
   }
 
   .modal-header {

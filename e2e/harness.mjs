@@ -2,7 +2,8 @@
 // tauri-driver, and helpers that act like a user. Each scenario file calls
 // `scenario()` once and runs as its own process (see run.mjs).
 import { spawn, execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -13,6 +14,25 @@ const app = process.env.TWIG_E2E_APP ?? join(root, "src-tauri/target/debug/twig"
 const driverBin = process.env.TAURI_DRIVER ?? "tauri-driver";
 const port = Number(process.env.TWIG_E2E_PORT ?? 4444);
 const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
+
+const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+
+/** Keys for `app.press()` (WebDriver code points). */
+export const KEYS = {
+  Tab: "\uE004",
+  Enter: "\uE007",
+  Shift: "\uE008",
+  Ctrl: "\uE009",
+  Escape: "\uE00C",
+  End: "\uE010",
+  Home: "\uE011",
+  Left: "\uE012",
+  Up: "\uE013",
+  Right: "\uE014",
+  Down: "\uE015",
+  F6: "\uE036",
+  F10: "\uE03A",
+};
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -110,6 +130,59 @@ export class App {
       parts.includes("Shift"),
       parts.includes("Alt"),
     );
+  }
+
+  /**
+   * Press real keys, one shortcut after another ("Tab", "Shift+F10"): unlike
+   * `key()`, the browser moves the focus and activates buttons itself.
+   */
+  async press(...shortcuts) {
+    const actions = [];
+    for (const shortcut of shortcuts) {
+      const keys = shortcut.split("+").map((k) => KEYS[k] ?? k);
+      for (const value of keys) actions.push({ type: "keyDown", value });
+      for (const value of keys.reverse()) actions.push({ type: "keyUp", value });
+    }
+    await this.s.cmd("POST", "/actions", { actions: [{ type: "key", id: "keyboard", actions }] });
+  }
+
+  /**
+   * Fail when axe finds an accessibility problem in what is on the screen, or
+   * unreadable colours in either built-in theme.
+   */
+  async accessible(what) {
+    if (!(await this.js("return typeof window.axe === 'object';"))) await this.js(axeSource);
+    const run = (theme, only) =>
+      this.js(
+        `const [theme, only] = arguments;
+         const root = document.documentElement;
+         const before = root.getAttribute("data-theme");
+         root.setAttribute("data-theme", theme);
+         // Colours half-way through a transition aren't the theme's.
+         for (const animation of document.getAnimations()) {
+           try { animation.finish(); } catch { /* endless: a spinner */ }
+         }
+         const options = {
+           resultTypes: ["violations"],
+           runOnly: only
+             ? { type: "rule", values: only }
+             : { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] },
+           // Experimental, and wrong for rows which contain buttons with names of their own.
+           rules: only ? {} : { "label-content-name-mismatch": { enabled: false } },
+         };
+         return window.axe.run(document, options).then((r) => {
+           root.setAttribute("data-theme", before);
+           return r.violations.flatMap((v) => v.nodes
+             // The splitters between the panels belong to no landmark.
+             .filter((n) => !(v.id === "region" && n.html.includes('role="separator"')))
+             .map((n) => theme + ": " + v.id + " at " + n.target.join(" ") + ": " +
+               [...n.any, ...n.all, ...n.none].map((c) => c.message).join("; ")));
+         });`,
+        theme,
+        only ?? null,
+      );
+    const found = [...(await run("dark")), ...(await run("light", ["color-contrast"]))];
+    if (found.length > 0) throw new Error(`${what}: ${found.length} accessibility problem(s)\n${found.slice(0, 20).join("\n")}`);
   }
 
   /** What happens when the user comes back from another program: Twig reloads. */

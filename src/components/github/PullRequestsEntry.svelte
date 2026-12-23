@@ -64,6 +64,6 @@
   }
 
   .pr-entry :global(svg) {
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 </style>

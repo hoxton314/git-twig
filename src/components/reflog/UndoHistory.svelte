@@ -14,6 +14,7 @@
   import * as tauri from "../../lib/tauri";
   import type { ReflogEntry } from "../../lib/types/git";
   import { t, tr } from "../../lib/i18n";
+  import { roving } from "../../lib/a11y/roving";
 
   const open = $derived($undoHistoryOpen);
   const repoPath = $derived($activeRepoPath);
@@ -125,7 +126,7 @@
     {:else if entries.length === 0}
       <div class="state">{$t("reflog.empty")}</div>
     {:else}
-      <ul class="list">
+      <ul class="list" use:roving={{ items: "button:not([disabled])" }}>
         {#each entries as e (e.index)}
           {@const missing = e.commit_summary === null}
           <li class="entry" class:current={e.index === 0}>
@@ -204,12 +205,12 @@
     padding: 6px 8px;
     border-radius: 4px;
     background: color-mix(in srgb, var(--color-lane-2) 12%, transparent);
-    color: var(--color-lane-2);
+    color: var(--ink-lane-2);
     cursor: pointer;
   }
   .state { display: flex; align-items: center; gap: 8px; padding: 16px 4px; color: var(--color-text-muted); }
   .state.error { color: var(--color-diff-del-text); white-space: pre-wrap; }
-  .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; max-height: 60vh; overflow-y: auto; }
+  .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; max-height: 60vh; overflow-y: auto; padding-right: 6px; }
   .entry {
     display: flex;
     align-items: center;
@@ -229,11 +230,11 @@
     background: var(--color-surface-elevated);
     color: var(--color-text-muted);
   }
-  .badge-commit { background: color-mix(in srgb, var(--color-lane-1) 18%, transparent); color: var(--color-lane-1); }
-  .badge-checkout { background: color-mix(in srgb, var(--color-lane-0) 18%, transparent); color: var(--color-lane-0); }
-  .badge-reset { background: color-mix(in srgb, var(--color-lane-3) 18%, transparent); color: var(--color-lane-3); }
-  .badge-merge, .badge-pull { background: color-mix(in srgb, var(--color-lane-4) 18%, transparent); color: var(--color-lane-4); }
-  .badge-rebase, .badge-cherry-pick, .badge-revert { background: color-mix(in srgb, var(--color-lane-2) 18%, transparent); color: var(--color-lane-2); }
+  .badge-commit { background: color-mix(in srgb, var(--color-lane-1) 14%, transparent); color: var(--ink-lane-1); }
+  .badge-checkout { background: color-mix(in srgb, var(--color-lane-0) 14%, transparent); color: var(--ink-lane-0); }
+  .badge-reset { background: color-mix(in srgb, var(--color-lane-3) 14%, transparent); color: var(--ink-lane-3); }
+  .badge-merge, .badge-pull { background: color-mix(in srgb, var(--color-lane-4) 14%, transparent); color: var(--ink-lane-4); }
+  .badge-rebase, .badge-cherry-pick, .badge-revert { background: color-mix(in srgb, var(--color-lane-2) 14%, transparent); color: var(--ink-lane-2); }
   .main {
     flex: 1;
     min-width: 0;
@@ -248,12 +249,12 @@
     cursor: pointer;
   }
   .main:disabled { cursor: default; opacity: 0.6; }
-  .main:hover:not(:disabled) .msg { color: var(--color-accent); }
+  .main:hover:not(:disabled) .msg { color: var(--ink-accent); }
   .msg, .summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sub { display: flex; gap: 6px; color: var(--color-text-muted); font-size: 11px; min-width: 0; }
-  code { font-family: var(--font-mono); color: var(--color-accent); flex-shrink: 0; }
+  code { font-family: var(--font-mono); color: var(--ink-accent); flex-shrink: 0; }
   .time { flex-shrink: 0; color: var(--color-text-muted); font-size: 11px; min-width: 56px; text-align: right; }
-  .now { flex-shrink: 0; width: 76px; text-align: center; color: var(--color-accent); font-size: 11px; font-weight: 600; }
+  .now { flex-shrink: 0; width: 76px; text-align: center; color: var(--ink-accent); font-size: 11px; font-weight: 600; }
   .restore {
     flex-shrink: 0;
     width: 76px;
@@ -269,7 +270,7 @@
     font-size: 11px;
     cursor: pointer;
   }
-  .restore:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-accent); }
+  .restore:hover:not(:disabled) { border-color: var(--ink-accent); color: var(--ink-accent); }
   .restore:disabled { opacity: 0.45; cursor: not-allowed; }
   .undo-history :global(.spin) { animation: spin 1s linear infinite; }
   @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }

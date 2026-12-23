@@ -25,6 +25,8 @@
   import DiffHunk, { WINDOWED_HUNK_MIN_ROWS } from "./DiffHunk.svelte";
   import ImageDiff from "./ImageDiff.svelte";
   import AudioPreview from "./AudioPreview.svelte";
+  import StatusBadge from "../shared/StatusBadge.svelte";
+  import { scrollBehavior } from "../../lib/a11y/focus";
   import {
     FileText,
     Binary,
@@ -322,27 +324,6 @@
     }
   });
 
-  function statusBadgeClass(status: string): string {
-    switch (status) {
-      case "added":
-      case "untracked":
-        return "badge-added";
-      case "deleted":
-        return "badge-deleted";
-      case "modified":
-        return "badge-modified";
-      case "renamed":
-      case "copied":
-        return "badge-renamed";
-      default:
-        return "";
-    }
-  }
-
-  function statusLabel(status: string): string {
-    return status.charAt(0).toUpperCase();
-  }
-
   // ── Syntax highlighting (grammars load lazily per language) ─────────
   let langVersion = $state(0);
 
@@ -622,7 +603,7 @@
       for (let i = 0; i < tops.length; i++) if (tops[i] < -8) target = i;
       if (target < 0) target = 0;
     }
-    container.scrollTo({ top: container.scrollTop + tops[target], behavior: "smooth" });
+    container.scrollTo({ top: container.scrollTop + tops[target], behavior: scrollBehavior() });
   }
 
   // ── In-diff search ──────────────────────────────────────────────────
@@ -737,12 +718,12 @@
 {#snippet expander(file: DiffFile, gi: number, view: GapView, busy: boolean)}
   <div class="expander">
     {#if view.canDown}
-      <button class="exp-btn" disabled={busy} onclick={() => expandGap(file, gi, "down")} title={$t("diff.showMoreBelow", { count: EXPAND_STEP })}>
+      <button class="exp-btn" disabled={busy} onclick={() => expandGap(file, gi, "down")} title={$t("diff.showMoreBelow", { count: EXPAND_STEP })} aria-label={$t("diff.showMoreBelow", { count: EXPAND_STEP })}>
         <ChevronDown size={13} />
       </button>
     {/if}
     {#if view.canUp}
-      <button class="exp-btn" disabled={busy} onclick={() => expandGap(file, gi, "up")} title={$t("diff.showMoreAbove", { count: EXPAND_STEP })}>
+      <button class="exp-btn" disabled={busy} onclick={() => expandGap(file, gi, "up")} title={$t("diff.showMoreAbove", { count: EXPAND_STEP })} aria-label={$t("diff.showMoreAbove", { count: EXPAND_STEP })}>
         <ChevronUp size={13} />
       </button>
     {/if}
@@ -781,8 +762,7 @@
 {/snippet}
 
 <!-- Focusable so Ctrl+F / F3 can be scoped to the diff panel. -->
-<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div class="diff-viewer" bind:this={rootEl} tabindex="-1" role="region" aria-label={$t("diff.region")}>
+<div class="diff-viewer" bind:this={rootEl} tabindex="-1" role="group" aria-label={$t("diff.region")}>
   <div class="diff-header">
     <span class="diff-title">
       {#if isWipMode}
@@ -816,6 +796,7 @@
         onclick={() => (searchOpen ? closeSearch() : openSearch())}
         title={$t("diff.findTitle")}
         aria-label={$t("diff.find")}
+        aria-expanded={searchOpen}
       >
         <Search size={14} />
       </button>
@@ -835,6 +816,8 @@
         class:active={viewMode === "unified"}
         onclick={() => ($diffViewMode = "unified")}
         title={$t("diff.unifiedView")}
+        aria-label={$t("diff.unifiedView")}
+        aria-pressed={viewMode === "unified"}
       >
         <AlignJustify size={14} />
       </button>
@@ -843,6 +826,8 @@
         class:active={viewMode === "split"}
         onclick={() => ($diffViewMode = "split")}
         title={$t("diff.splitView")}
+        aria-label={$t("diff.splitView")}
+        aria-pressed={viewMode === "split"}
       >
         <Columns2 size={14} />
       </button>
@@ -861,7 +846,7 @@
         aria-label={$t("diff.find")}
         spellcheck="false"
       />
-      <span class="match-count">
+      <span class="match-count" role="status">
         {#if searchQuery}
           {matchCount === 0 ? $t("diff.noResults") : $t("diff.matchOf", { n: activeMatch + 1, total: matchCount })}
         {/if}
@@ -878,7 +863,7 @@
     </div>
   {/if}
 
-  <div class="diff-files" bind:this={filesEl}>
+  <div class="diff-files" bind:this={filesEl} data-panel-focus>
     {#if loading}
       <div class="loading">
         <Loader2 size={20} class="spinner" />
@@ -896,7 +881,7 @@
             aria-expanded={expanded}
             title={displayPath(file)}
           >
-            <span class="status-badge {statusBadgeClass(file.status)}">{statusLabel(file.status)}</span>
+            <StatusBadge status={file.status} />
             {#if isImageFile(file)}
               <Image size={14} />
             {:else if isAudioFile(file)}
@@ -1000,7 +985,6 @@
     flex-direction: column;
     height: 100%;
     overflow: hidden;
-    outline: none;
   }
 
   .diff-header {
@@ -1024,11 +1008,11 @@
 
   .oid {
     font-family: var(--font-mono);
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 
   .label {
-    color: var(--color-accent-secondary);
+    color: var(--ink-accent-secondary);
     font-weight: 500;
   }
 
@@ -1071,8 +1055,8 @@
 
   .toggle-btn.active {
     background: var(--color-surface-elevated);
-    color: var(--color-accent);
-    border-color: var(--color-accent);
+    color: var(--ink-accent);
+    border-color: var(--ink-accent);
   }
 
   .search-bar {
@@ -1096,11 +1080,10 @@
     background: var(--color-bg);
     color: var(--color-text-primary);
     font-size: 12px;
-    outline: none;
   }
 
   .search-bar input:focus {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .match-count {
@@ -1156,38 +1139,6 @@
     background: var(--color-surface-elevated);
   }
 
-  .status-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    border-radius: 3px;
-    font-size: 10px;
-    font-weight: 700;
-    flex-shrink: 0;
-  }
-
-  .badge-added {
-    background: var(--color-diff-add-bg);
-    color: var(--color-diff-add-text);
-  }
-
-  .badge-deleted {
-    background: var(--color-diff-del-bg);
-    color: var(--color-diff-del-text);
-  }
-
-  .badge-modified {
-    background: color-mix(in srgb, var(--color-lane-2) 20%, transparent);
-    color: var(--color-lane-2);
-  }
-
-  .badge-renamed {
-    background: color-mix(in srgb, var(--color-accent) 20%, transparent);
-    color: var(--color-accent);
-  }
-
   .show-large-btn {
     padding: 2px 8px;
     border: 1px solid var(--color-border);
@@ -1228,7 +1179,9 @@
   .exp-label {
     display: flex;
     align-items: center;
-    height: 20px;
+    justify-content: center;
+    min-width: 24px;
+    height: 24px;
     padding: 0 6px;
     border: none;
     border-radius: 3px;
@@ -1241,7 +1194,7 @@
   .exp-btn:hover:not(:disabled),
   .exp-label:hover:not(:disabled) {
     background: var(--color-surface-elevated);
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 
   .exp-btn:disabled,

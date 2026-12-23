@@ -259,11 +259,11 @@
     font-size: 12px;
     cursor: pointer;
   }
-  .btn:hover { border-color: var(--color-accent); }
-  .icon { display: flex; background: none; border: none; padding: 3px; color: var(--color-text-muted); cursor: pointer; }
+  .btn:hover { border-color: var(--ink-accent); }
+  .icon { display: flex; align-items: center; justify-content: center; background: none; border: none; padding: 3px; color: var(--color-text-muted); cursor: pointer; }
   .icon:hover { color: var(--color-text-primary); }
   .theme { border: 1px solid var(--color-border); border-radius: 6px; }
-  .theme.selected { border-color: var(--color-accent); }
+  .theme.selected { border-color: var(--ink-accent); }
   .theme-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; }
   .toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: none; border: none; color: var(--color-text-primary); cursor: pointer; text-align: left; font-size: 12px; }
   .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

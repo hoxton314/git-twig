@@ -6,6 +6,7 @@
   import { settings } from "../../lib/stores/settings";
   import * as tauri from "../../lib/tauri";
   import { t } from "../../lib/i18n";
+  import { roving } from "../../lib/a11y/roving";
   import type { GitHubRepo } from "../../lib/types/github";
   import type { RepoInfo } from "../../lib/types/git";
   import type { ProviderKind } from "../../lib/types/hosting";
@@ -189,7 +190,7 @@
 
 <Modal open={isOpen} title={$t("github.cloneFrom", { provider: PROVIDER_LABEL[provider] })} onclose={handleClose} width="560px">
   {#if error}
-    <div class="error-banner">{error}</div>
+    <div class="error-banner" role="alert">{error}</div>
   {/if}
 
   {#if selectedRepo}
@@ -209,7 +210,7 @@
             bind:value={destination}
             placeholder={$t("github.destinationPlaceholder")}
           />
-          <button class="btn-secondary" onclick={pickDestination}>
+          <button class="btn-secondary" onclick={pickDestination} title={$t("app.chooseFolder")} aria-label={$t("app.chooseFolder")}>
             <FolderOpen size={14} />
           </button>
         </div>
@@ -236,7 +237,7 @@
   {:else}
     <!-- Repo list -->
     {#if providers.length > 1}
-      <div class="provider-tabs" role="tablist">
+      <div class="provider-tabs" role="tablist" aria-label={$t("github.provider")} use:roving={{ items: '[role="tab"]', orientation: "horizontal", current: ".active" }}>
         {#each providers as p (p)}
           <button class="provider-tab" class:active={provider === p} role="tab" aria-selected={provider === p} onclick={() => switchProvider(p)}>
             {PROVIDER_LABEL[p]}
@@ -250,6 +251,7 @@
         type="text"
         class="search-input"
         placeholder={$t("github.filterRepos")}
+        aria-label={$t("github.filterRepos")}
         bind:value={searchQuery}
       />
     </div>
@@ -260,7 +262,7 @@
         <span>{$t("github.loadingRepos")}</span>
       </div>
     {:else}
-      <div class="repo-list">
+      <div class="repo-list" role="group" aria-label={$t("github.repoList")} use:roving={{ items: ".repo-item" }}>
         {#each filteredRepos as repo (repo.id)}
           <button class="repo-item" onclick={() => selectRepo(repo)}>
             <div class="repo-top">
@@ -332,13 +334,18 @@
     color: var(--color-text-muted);
   }
 
+  .search-bar:focus-within {
+    border-color: var(--ink-accent);
+    box-shadow: inset 0 0 0 1px var(--ink-accent);
+  }
+
   .search-input {
     flex: 1;
     border: none;
     background: transparent;
     color: var(--color-text-primary);
     font-size: 13px;
-    outline: none;
+    outline: none; /* focus: shown by the box around it */
   }
 
   .search-input::placeholder {
@@ -392,7 +399,7 @@
   .repo-name {
     font-size: 13px;
     font-weight: 500;
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 
   .repo-badges {
@@ -485,7 +492,7 @@
   .repo-full-name {
     font-size: 13px;
     font-weight: 500;
-    color: var(--color-accent);
+    color: var(--ink-accent);
     font-family: var(--font-mono);
   }
 
@@ -528,8 +535,7 @@
   }
 
   .dest-input:focus {
-    outline: none;
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .btn-secondary {
@@ -545,7 +551,7 @@
   }
 
   .btn-secondary:hover {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .btn-primary {
@@ -565,7 +571,7 @@
   }
 
   .btn-primary:hover {
-    opacity: 0.9;
+    filter: brightness(1.08);
   }
 
   .btn-primary:disabled {
@@ -602,7 +608,7 @@
 
   .provider-tab.active {
     color: var(--color-text-primary);
-    border-bottom-color: var(--color-accent);
+    border-bottom-color: var(--ink-accent);
   }
 
   .ssh-toggle {

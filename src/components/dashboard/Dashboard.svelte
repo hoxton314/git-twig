@@ -207,11 +207,11 @@
                   {:else if !r.upstream}
                     <span class="muted" title={$t("dashboard.noUpstream")}>{$t("dashboard.local")}</span>
                   {:else if r.ahead === 0 && r.behind === 0}
-                    <span class="muted" title={$t("dashboard.inSync", { upstream: r.upstream })}>✓</span>
+                    <span class="muted" role="img" aria-label={$t("dashboard.inSync", { upstream: r.upstream })} title={$t("dashboard.inSync", { upstream: r.upstream })}>✓</span>
                   {:else}
                     {#if r.ahead > 0 && r.behind > 0}<span class="diverged" title={$t("dashboard.divergedTitle", { upstream: r.upstream })}>{$t("dashboard.diverged")}</span>{/if}
-                    {#if r.ahead > 0}<span class="ahead" title={$t("dashboard.toPush", { count: r.ahead })}><ArrowUp size={11} />{r.ahead}</span>{/if}
-                    {#if r.behind > 0}<span class="behind" title={$t("dashboard.toPull", { count: r.behind })}><ArrowDown size={11} />{r.behind}</span>{/if}
+                    {#if r.ahead > 0}<span class="ahead" role="img" aria-label={$t("dashboard.toPush", { count: r.ahead })} title={$t("dashboard.toPush", { count: r.ahead })}><ArrowUp size={11} />{r.ahead}</span>{/if}
+                    {#if r.behind > 0}<span class="behind" role="img" aria-label={$t("dashboard.toPull", { count: r.behind })} title={$t("dashboard.toPull", { count: r.behind })}><ArrowDown size={11} />{r.behind}</span>{/if}
                   {/if}
                 </span></td>
                 <td>{r.error ? "" : r.changes === 0 ? $t("dashboard.clean") : `${r.changes}${r.changes_capped ? "+" : ""}`}</td>
@@ -250,9 +250,9 @@
     font-size: 12px;
     cursor: pointer;
   }
-  .btn:hover:not(:disabled) { border-color: var(--color-accent); }
+  .btn:hover:not(:disabled) { border-color: var(--ink-accent); }
   .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-  .icon-btn { display: flex; background: none; border: none; padding: 3px; color: var(--color-text-muted); cursor: pointer; }
+  .icon-btn { display: flex; align-items: center; justify-content: center; background: none; border: none; padding: 3px; color: var(--color-text-muted); cursor: pointer; }
   .icon-btn:hover:not(:disabled) { color: var(--color-text-primary); }
   .muted { color: var(--color-text-muted); display: inline-flex; align-items: center; gap: 6px; }
   table { width: 100%; border-collapse: collapse; }
@@ -267,10 +267,11 @@
     border-bottom: 1px solid var(--color-border);
     background: var(--color-surface-elevated);
   }
+  td.muted { display: table-cell; }
   td { padding: 4px 8px; border-bottom: 1px solid var(--color-border); vertical-align: middle; white-space: nowrap; }
-  tr.error td { opacity: 0.75; }
+  tr.error td { color: var(--color-text-muted); }
   .repo { display: flex; align-items: center; gap: 6px; background: none; border: none; padding: 0; color: var(--color-text-primary); font-size: 12px; cursor: pointer; }
-  .repo:hover:not(:disabled) .name { color: var(--color-accent); text-decoration: underline; }
+  .repo:hover:not(:disabled) .name { color: var(--ink-accent); text-decoration: underline; }
   .repo:disabled { cursor: default; }
   .name { font-weight: 600; }
   .tag { font-size: 10px; color: var(--color-text-muted); }
@@ -278,8 +279,8 @@
   .sync { display: inline-flex; gap: 6px; }
   .ahead, .behind { display: inline-flex; align-items: center; gap: 1px; font-family: var(--font-mono); }
   .ahead { color: var(--color-diff-add-text); }
-  .behind { color: var(--color-accent); }
-  .diverged { color: var(--color-lane-2); font-size: 11px; }
+  .behind { color: var(--ink-accent); }
+  .diverged { color: var(--ink-lane-2); font-size: 11px; }
   .status { max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
   .bad { color: var(--color-diff-del-text); }
   :global(.dash .spinner) { animation: spin 1s linear infinite; }

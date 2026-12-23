@@ -209,9 +209,8 @@
     background: var(--color-bg);
     color: var(--color-text-primary);
     font-size: 13px;
-    outline: none;
   }
-  .field input:focus { border-color: var(--color-accent); }
+  .field input:focus { border-color: var(--ink-accent); }
   .hint { font-family: var(--font-mono); font-size: 11px; word-break: break-all; }
   .icon-btn {
     display: flex;

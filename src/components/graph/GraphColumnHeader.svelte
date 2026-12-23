@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { clampColWidth, type GraphColumn } from "./graphLayout";
+  import { clampColWidth, MAX_COL_WIDTH, MIN_COL_WIDTH, type GraphColumn } from "./graphLayout";
   import { t } from "../../lib/i18n";
 
   interface Props {
@@ -101,6 +101,9 @@
         aria-orientation="vertical"
         aria-label={$t("graph.resizeColumn", { column: LABELS[col] })}
         aria-valuenow={widths[col]}
+        aria-valuemin={MIN_COL_WIDTH}
+        aria-valuemax={MAX_COL_WIDTH}
+        aria-valuetext={$t("a11y.pixels", { count: widths[col] })}
         tabindex="0"
         title={$t("graph.resizeHint")}
         onpointerdown={(e) => onPointerDown(col, e)}
@@ -177,6 +180,6 @@
 
   .resizer:hover,
   .resizer.active {
-    border-left: 2px solid var(--color-accent);
+    border-left: 2px solid var(--ink-accent);
   }
 </style>

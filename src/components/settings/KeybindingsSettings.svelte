@@ -3,6 +3,7 @@
   import { ACTIONS, eventToShortcut, normalizeShortcut, resolveShortcut } from "../../lib/keybindings";
   import { globalSettings, updateGlobalSettings } from "../../lib/stores/settings";
   import { t, type MessageKey } from "../../lib/i18n";
+  import { containFocus } from "../../lib/a11y/focus";
 
   const s = $derived($globalSettings);
 
@@ -57,6 +58,11 @@
     }
     return result;
   });
+
+  /** The dialog has no controls (the next key is the answer): focus it, so it is read out. */
+  function takeFocus(node: HTMLElement) {
+    node.focus();
+  }
 
   function handleCaptureKeydown(e: KeyboardEvent) {
     e.preventDefault();
@@ -126,11 +132,14 @@
     <div
       class="capture-modal"
       role="alertdialog"
+      tabindex="-1"
+      use:containFocus
+      use:takeFocus
       aria-modal="true"
       aria-labelledby="capture-title"
       aria-describedby="capture-hint"
     >
-      <p class="capture-title" id="capture-title" aria-live="assertive">
+      <p class="capture-title" id="capture-title">
         {$t("settings.keys.capture", { action: ACTIONS.find((a) => a.id === capturingActionId)?.label ?? capturingActionId })}
       </p>
       <p class="capture-hint" id="capture-hint">{$t("settings.keys.captureHint")}</p>
@@ -296,12 +305,12 @@
   }
 
   .shortcut-btn:hover {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .shortcut-btn.capturing {
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 1px var(--color-accent);
+    border-color: var(--ink-accent);
+    box-shadow: 0 0 0 1px var(--ink-accent);
   }
 
   .shortcut-btn.conflict,
@@ -368,6 +377,7 @@
   }
 
   .capture-modal {
+    outline: none; /* focus: a container without controls, the only thing on screen */
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: 8px;

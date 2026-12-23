@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ChevronDown, ChevronRight, Plus, Search, Tag, Upload } from "lucide-svelte";
   import ContextMenu, { type MenuItem } from "../shared/ContextMenu.svelte";
+  import { roving } from "../../lib/a11y/roving";
   import { activeRepoPath } from "../../lib/stores/repos";
   import { commitGraph } from "../../lib/stores/graph";
   import { tags, tagsLoading, refreshTags } from "../../lib/stores/tags";
@@ -142,11 +143,13 @@
     {:else if visible.length === 0}
       <div class="empty">{$t("tags.noMatch", { filter })}</div>
     {:else}
+      <div role="listbox" aria-label={$t("tags.title")} use:roving={{ items: ".tag-item" }}>
       {#each visible as tag (tag.name)}
         <div
           class="tag-item"
-          role="button"
-          tabindex="0"
+          role="option"
+          tabindex="-1"
+          aria-selected={false}
           title={tooltip(tag)}
           onclick={() => show(tag)}
           onkeydown={(e) => onRowKeydown(e, tag)}
@@ -157,6 +160,7 @@
           {#if tag.short_target_oid}<span class="oid">{tag.short_target_oid}</span>{/if}
         </div>
       {/each}
+      </div>
     {/if}
   {/if}
 </div>
@@ -183,13 +187,13 @@
     cursor: pointer;
   }
   .toggle:hover { color: var(--color-text-primary); }
-  .count { margin-left: auto; opacity: 0.5; }
+  .count { margin-left: auto; }
   .icon-btn {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     padding: 0;
     border: none;
     border-radius: 4px;
@@ -210,7 +214,7 @@
     background: var(--color-bg);
     color: var(--color-text-muted);
   }
-  .filter-input:focus-within { border-color: var(--color-accent); }
+  .filter-input:focus-within { border-color: var(--ink-accent); box-shadow: inset 0 0 0 1px var(--ink-accent); }
   .filter-input input {
     flex: 1;
     min-width: 0;
@@ -219,7 +223,7 @@
     background: transparent;
     color: var(--color-text-primary);
     font-size: 12px;
-    outline: none;
+    outline: none; /* focus: shown by the box around it */
   }
   .empty { padding: 4px 12px 4px 32px; color: var(--color-text-muted); font-style: italic; }
   .tag-item {
@@ -231,9 +235,9 @@
     cursor: pointer;
     transition: background 0.1s;
   }
-  .tag-item:hover, .tag-item:focus-visible { background: var(--color-surface-elevated); outline: none; }
+  .tag-item:hover, .tag-item:focus-visible { background: var(--color-surface-elevated); }
   .tag-item :global(.tag-icon) { flex-shrink: 0; color: var(--color-text-muted); }
-  .tag-item :global(.tag-icon.annotated) { color: var(--color-lane-2); }
+  .tag-item :global(.tag-icon.annotated) { color: var(--ink-lane-2); }
   .tag-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .oid { flex-shrink: 0; font-family: var(--font-mono); font-size: 10px; color: var(--color-text-muted); }
 </style>

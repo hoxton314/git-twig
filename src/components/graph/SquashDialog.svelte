@@ -140,7 +140,7 @@
 <style>
   .dialog { display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
   .desc { margin: 0; color: var(--color-text-muted); }
-  code { font-family: var(--font-mono); color: var(--color-accent); }
+  code { font-family: var(--font-mono); color: var(--ink-accent); }
   .field { display: flex; flex-direction: column; gap: 4px; color: var(--color-text-muted); font-size: 12px; }
   .field textarea {
     padding: 6px 8px;
@@ -151,9 +151,8 @@
     font-family: var(--font-mono);
     font-size: 12px;
     resize: vertical;
-    outline: none;
   }
-  .field textarea:focus { border-color: var(--color-accent); }
+  .field textarea:focus { border-color: var(--ink-accent); }
   .check { display: flex; align-items: center; gap: 6px; color: var(--color-text-primary); font-size: 12px; cursor: pointer; }
   .warn {
     margin: 0;

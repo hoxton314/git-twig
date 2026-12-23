@@ -8,6 +8,7 @@
   import { t, tr } from "../../lib/i18n";
   import ContextMenu, { type MenuItem } from "../shared/ContextMenu.svelte";
   import { relativeTime, fullDate, copyText } from "./format";
+  import { roving } from "../../lib/a11y/roving";
   import { Loader2, ArrowLeft, GitCommitHorizontal, History, ChevronsDown } from "lucide-svelte";
 
   interface Props {
@@ -249,7 +250,7 @@
     </div>
   {/if}
 
-  <div class="code" bind:this={scrollEl} style="tab-size: {tabSize}">
+  <div class="code" bind:this={scrollEl} style="tab-size: {tabSize}" use:roving={{ items: ".gutter", current: ".group.selected .gutter" }}>
     {#if loading && !result}
       <div class="empty"><Loader2 size={14} class="spinner" /> {$t("blame.computing")}</div>
     {:else if error}
@@ -270,7 +271,8 @@
           <div
             class="gutter"
             role="button"
-            tabindex="0"
+            tabindex="-1"
+            aria-pressed={selectedOid === g.hunk.oid}
             style="--heat: {heat(g.hunk.timestamp)}"
             onclick={() => select(g.hunk)}
             onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), select(g.hunk))}
@@ -341,7 +343,7 @@
 
   .oid {
     font-family: var(--font-mono);
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 
   .legend {
@@ -431,7 +433,7 @@
   }
 
   .btn:hover:not(:disabled) {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .btn:disabled {
@@ -480,7 +482,6 @@
     border-right: 1px solid var(--color-border);
     cursor: pointer;
     white-space: nowrap;
-    outline: none;
   }
 
   .gutter:hover,
@@ -491,7 +492,7 @@
 
   .g-oid {
     font-family: var(--font-mono);
-    color: var(--color-accent);
+    color: var(--ink-accent);
     flex-shrink: 0;
   }
 

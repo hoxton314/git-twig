@@ -67,7 +67,9 @@ Order within a release is rough priority.
 - Verified on large repositories.
 - Signed builds, or a clear note wherever they are downloaded that macOS and Windows show a prompt.
 - The updater has worked across at least two real releases.
-- A user guide and an accessibility audit.
+- A user guide.
+- An accessibility audit. *Done: keyboard, contrast, screen-reader names and 200% zoom, checked in
+  CI on every change.*
 
 ## Later, if wanted
 

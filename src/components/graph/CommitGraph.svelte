@@ -154,19 +154,20 @@
   const totalLanes = $derived(filterMode ? 0 : (graph?.total_lanes ?? 0));
   const graphWidth = $derived(graphColumnWidth(totalLanes));
   /**
-   * Columns actually shown: the user's choice, minus author then SHA when
-   * the panel is too narrow to leave the description readable.
+   * Columns actually shown: the user's choice, minus author, SHA and then
+   * date when the panel is too narrow to leave the description readable.
    */
   const MIN_DESCRIPTION = 220;
   const cols = $derived.by(() => {
     let author = s.graph_show_author;
     let sha = s.graph_show_sha;
-    const date = s.graph_show_date;
+    let date = s.graph_show_date;
     const free = () =>
       (containerClientWidth || 10_000) - graphWidth - 16 -
       (author ? colWidths.author + 8 : 0) - (sha ? colWidths.sha + 8 : 0) - (date ? colWidths.date + 8 : 0);
     if (free() < MIN_DESCRIPTION) author = false;
     if (free() < MIN_DESCRIPTION) sha = false;
+    if (free() < MIN_DESCRIPTION) date = false;
     return { author, sha, date };
   });
 
@@ -195,7 +196,11 @@
 
   // ── Pagination: auto-load the next page near the bottom ────────────
   /** Entry count at which an automatic load failed; don't retry there. */
-  let autoLoadBlockedAt = -1;
+  let autoLoadBlockedAt = $state(-1);
+  /** Loading the next page failed: offer a button instead of trying again. */
+  const loadMoreBlocked = $derived(
+    !filterMode && !loadingMore && !!graph?.has_more && graph.entries.length === autoLoadBlockedAt,
+  );
   $effect(() => {
     if (filterMode || !graph || !graph.has_more || loadingMore || loading) return;
     const count = graph.entries.length;
@@ -435,12 +440,31 @@
       stepMatch(e.shiftKey ? -1 : 1);
       return;
     }
-    if (entries.length === 0) return;
     if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (entries.length === 0) {
+      // A new repository: the uncommitted changes are the only row.
+      if (hasWip && !wipSelected && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+        e.preventDefault();
+        selectWip();
+      }
+      return;
+    }
     const current = selected && selected !== "__wip__"
       ? entries.findIndex((en) => en.commit.oid === selected)
       : -1;
     const pageRows = Math.max(1, Math.floor((viewportHeight || 600) / ROW_HEIGHT) - 1);
+
+    // The "uncommitted changes" row sits above the first commit.
+    if (hasWip && (e.key === "ArrowUp" || e.key === "k") && current === 0 && !e.shiftKey) {
+      e.preventDefault();
+      selectWip();
+      if (containerEl) containerEl.scrollTop = 0;
+      return;
+    }
+    if (wipSelected && (e.key === "ArrowUp" || e.key === "k")) {
+      e.preventDefault();
+      return;
+    }
 
     let next: number | null = null;
     switch (e.key) {
@@ -547,6 +571,13 @@
     return () => unsubs.forEach((u) => u());
   });
 
+  /** Row the arrow keys move from, if it is rendered right now. */
+  const activeRowId = $derived(
+    wipSelected && hasWip ? "commit-row-wip"
+    : selected && visibleEntries.some((en) => en.commit.oid === selected) ? `commit-row-${selected}`
+    : undefined,
+  );
+
   function searchMatchState(oid: string): "none" | "match" | "current" {
     if (!highlighting) return "none";
     if (oid === currentMatchOid) return "current";
@@ -603,6 +634,7 @@
     />
   {/if}
 
+  <!-- Focus stays on the list; the selected row is its active descendant. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div
     class="commit-graph"
@@ -613,7 +645,10 @@
     onscroll={handleScroll}
     onkeydown={handleKeydown}
     tabindex="0"
-    role="region"
+    data-panel-focus
+    role={entries.length > 0 || hasWip ? "listbox" : "region"}
+    aria-multiselectable={entries.length > 0 || hasWip ? true : undefined}
+    aria-activedescendant={activeRowId}
     aria-label={filterMode ? $t("graph.matchingCommits") : $t("graph.commitHistory")}
   >
     {#if loading && !graph}
@@ -630,7 +665,7 @@
           class="virtual-window"
           style="transform: translateY({visibleStart * ROW_HEIGHT}px); position: absolute; left: 0; right: 0;"
         >
-          {#each visibleEntries as entry (entry.commit.oid)}
+          {#each visibleEntries as entry, i (entry.commit.oid)}
             {@const isUnpushed = unpushedSet.has(entry.commit.oid)}
             {@const entryRefs = graph.refs[entry.commit.oid] ?? []}
             {@const matchState = searchMatchState(entry.commit.oid)}
@@ -647,6 +682,9 @@
               />
               <CommitRow
                 {entry}
+                id="commit-row-{entry.commit.oid}"
+                position={visibleStart + i + (hasWip ? 2 : 1)}
+                count={graph.has_more && !filterMode ? -1 : entryCount + (hasWip ? 1 : 0)}
                 {isUnpushed}
                 refs={entryRefs}
                 isSelected={selectedSet.has(entry.commit.oid)}
@@ -677,8 +715,6 @@
           {#if loadingMore}
             <Loader2 size={13} class="spinner" />
             <span>{$t("graph.loadingMore")}</span>
-          {:else}
-            <button class="load-more" onclick={loadMoreManually}>{$t("graph.loadMore")}</button>
           {/if}
         </div>
       {/if}
@@ -689,6 +725,12 @@
       <div class="empty">{$t("graph.loadFailed")}</div>
     {/if}
   </div>
+  {#if loadMoreBlocked}
+    <!-- Below the list, not in it: a listbox may only hold its options. -->
+    <div class="list-footer blocked">
+      <button class="load-more" onclick={loadMoreManually}>{$t("graph.loadMore")}</button>
+    </div>
+  {/if}
 </div>
 
 <CommitContextMenu />
@@ -699,11 +741,22 @@
 
 {#snippet wipRow()}
     {#if hasWip}
-      <button
+      <!-- The list handles the keys. -->
+      <!-- svelte-ignore a11y_click_events_have_key_events -->
+      <div
+        id="commit-row-wip"
         class="wip-row"
         class:selected={wipSelected}
+        role="option"
+        aria-selected={wipSelected}
+        aria-posinset={1}
+        aria-setsize={graph?.has_more ? -1 : entryCount + 1}
+        tabindex="-1"
         style="height: {ROW_HEIGHT}px;"
-        onclick={selectWip}
+        onclick={() => {
+          selectWip();
+          containerEl?.focus({ preventScroll: true });
+        }}
         oncontextmenu={openWipMenu}
       >
         <div class="wip-icon">
@@ -718,7 +771,7 @@
             <span class="wip-unstaged">{$t("graph.wipModified", { count: status.unstaged.length })}</span>
           {/if}
         </span>
-      </button>
+      </div>
     {/if}
 {/snippet}
 
@@ -734,7 +787,6 @@
   .commit-graph {
     flex: 1;
     min-height: 0;
-    outline: none;
     overflow-y: auto;
     overflow-x: hidden;
     background: var(--color-bg);
@@ -792,13 +844,17 @@
     height: 20px;
     border-radius: 50%;
     border: 1.5px dashed var(--color-lane-2);
-    color: var(--color-lane-2);
+    color: var(--ink-lane-2);
     flex-shrink: 0;
   }
 
   .wip-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-weight: 500;
-    color: var(--color-lane-2);
+    color: var(--ink-lane-2);
   }
 
   .wip-counts {
@@ -806,6 +862,7 @@
     gap: 8px;
     margin-left: auto;
     font-size: 11px;
+    white-space: nowrap;
   }
 
   .wip-staged {
@@ -820,15 +877,21 @@
     display: flex;
     align-items: center;
     border-bottom: 1px solid var(--color-border);
-    transition: opacity 0.1s;
   }
 
-  .commit-row-wrapper.dimmed {
-    opacity: 0.4;
+  /* Rows that don't match the search step back, but stay readable. */
+  .commit-row-wrapper.dimmed :global(.graph-canvas),
+  .commit-row-wrapper.dimmed :global(.avatar) {
+    opacity: 0.35;
   }
 
-  .commit-row-wrapper.dimmed:hover {
-    opacity: 0.75;
+  .commit-row-wrapper.dimmed :global(.summary),
+  .commit-row-wrapper.dimmed :global(.oid) {
+    color: var(--color-text-muted);
+  }
+
+  .commit-row-wrapper.dimmed :global(.ref-pill) {
+    background: transparent;
   }
 
   .list-footer {
@@ -842,6 +905,11 @@
     font-size: 12px;
   }
 
+  .list-footer.blocked {
+    flex-shrink: 0;
+    border-top: 1px solid var(--color-border);
+  }
+
   .load-more {
     padding: 4px 10px;
     border: 1px solid var(--color-border);
@@ -853,7 +921,7 @@
   }
 
   .load-more:hover {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .empty {

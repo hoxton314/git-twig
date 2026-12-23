@@ -35,10 +35,11 @@
         <span class="label-hint">{$t("settings.editor.diffViewHint")}</span>
       </div>
       <div class="setting-control">
-        <div class="segmented-control">
+        <div class="segmented-control" role="group" aria-label={$t("settings.editor.diffView")}>
           <button
             class="segment"
             class:active={s.diff_view_mode === "unified"}
+            aria-pressed={s.diff_view_mode === "unified"}
             onclick={() => setDiffView("unified")}
           >
             {$t("settings.editor.unified")}
@@ -46,6 +47,7 @@
           <button
             class="segment"
             class:active={s.diff_view_mode === "split"}
+            aria-pressed={s.diff_view_mode === "split"}
             onclick={() => setDiffView("split")}
           >
             {$t("settings.editor.split")}
@@ -62,6 +64,7 @@
       <div class="setting-control">
         <select
           value={s.tab_size}
+          aria-label={$t("settings.editor.tabSize")}
           onchange={(e) => updateGlobalSettings({ tab_size: Number(e.currentTarget.value) })}
         >
           <option value={2}>{$t("settings.editor.spaces", { count: 2 })}</option>
@@ -83,6 +86,7 @@
           max="20"
           step="1"
           value={s.context_lines}
+          aria-label={$t("settings.editor.contextLines")}
           onchange={(e) => commitContextLines(e.currentTarget)}
         />
       </div>
@@ -133,6 +137,7 @@
         <label class="toggle">
           <input
             type="checkbox"
+            aria-label={$t("settings.editor.syntax")}
             checked={s.syntax_highlighting}
             onchange={() => updateGlobalSettings({ syntax_highlighting: !s.syntax_highlighting })}
           />
@@ -152,6 +157,7 @@
           class="text-input"
           placeholder={$t("settings.notSet")}
           value={s.external_diff_tool ?? ""}
+          aria-label={$t("settings.editor.diffTool")}
           onchange={(e) => updateGlobalSettings({ external_diff_tool: e.currentTarget.value.trim() || null })}
         />
       </div>
@@ -168,6 +174,7 @@
           class="text-input"
           placeholder={$t("settings.notSet")}
           value={s.external_merge_tool ?? ""}
+          aria-label={$t("settings.editor.mergeTool")}
           onchange={(e) => updateGlobalSettings({ external_merge_tool: e.currentTarget.value.trim() || null })}
         />
       </div>
@@ -286,7 +293,7 @@
 
   .segment.active {
     background: var(--color-surface-elevated);
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 
   .segment:hover:not(.active) {
@@ -312,8 +319,7 @@
 
   input[type="number"]:focus,
   .text-input:focus {
-    outline: none;
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   input[type="number"] {

@@ -8,6 +8,11 @@
 
   interface Props {
     entry: GraphEntry;
+    /** Id for the list's `aria-activedescendant`. */
+    id: string;
+    /** 1-based position and size of the whole list (only part is rendered). */
+    position: number;
+    count: number;
     isSelected: boolean;
     isUnpushed: boolean;
     refs: RefLabel[];
@@ -31,6 +36,9 @@
 
   let {
     entry,
+    id,
+    position,
+    count,
     isSelected,
     isUnpushed,
     refs,
@@ -111,12 +119,18 @@
   }
 </script>
 
-<button
+<!-- The list handles the keys (it keeps the focus, this row is its active descendant). -->
+<!-- svelte-ignore a11y_click_events_have_key_events -->
+<div
+  {id}
   class="commit-row"
   class:selected={isSelected}
   class:search-match={searchMatch !== "none"}
   class:search-current={searchMatch === "current"}
-  aria-pressed={isSelected}
+  role="option"
+  aria-selected={isSelected}
+  aria-posinset={position}
+  aria-setsize={count}
   tabindex="-1"
   onclick={onSelect}
   onmousedown={preventShiftSelect}
@@ -144,13 +158,15 @@
   <span class="summary" title={commit.summary}>{commit.summary}</span>
   <span class="spacer"></span>
   {#if $signature}
-    <span class="signature sig-{sigTone}" title={sigTitle} aria-label={sigTitle}>
+    <span class="signature sig-{sigTone}" title={sigTitle}>
+      <span class="sr-only">{sigTitle}</span>
       {#if sigTone === "good"}<ShieldCheck size={12} />{:else if sigTone === "bad"}<ShieldX size={12} />{:else}<ShieldAlert size={12} />{/if}
     </span>
   {/if}
   {#if isUnpushed}
     <span class="unpushed" title={$t("graph.notPushed")}>
       <ArrowUp size={11} />
+      <span class="sr-only">{$t("graph.notPushed")}</span>
     </span>
   {/if}
   {#if showAuthor}
@@ -162,7 +178,7 @@
   {#if showDate}
     <span class="time" title={new Date(commit.timestamp * 1000).toLocaleString()}>{dateLabel}</span>
   {/if}
-</button>
+</div>
 
 <style>
   .commit-row {
@@ -189,27 +205,27 @@
 
   .commit-row.selected {
     background: var(--color-surface-elevated);
-    box-shadow: inset 2px 0 0 var(--color-accent); /* no layout shift on select */
+    box-shadow: inset 2px 0 0 var(--ink-accent); /* no layout shift on select */
   }
 
   .commit-row.search-match {
-    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+    background: color-mix(in srgb, var(--color-accent) 8%, transparent);
   }
 
   .commit-row.search-match:hover {
-    background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
   }
 
   .commit-row.search-current {
-    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 60%, transparent);
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+    box-shadow: inset 0 0 0 1px var(--ink-accent);
   }
 
   /* Keep the selection stripe when the selected row is also the current match. */
   .commit-row.selected.search-current {
     box-shadow:
-      inset 2px 0 0 var(--color-accent),
-      inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 60%, transparent);
+      inset 2px 0 0 var(--ink-accent),
+      inset 0 0 0 1px var(--ink-accent);
   }
 
   .avatar {
@@ -242,18 +258,18 @@
   }
 
   .ref-local {
-    background: color-mix(in srgb, var(--color-lane-0) 20%, transparent);
-    color: var(--color-lane-0);
+    background: color-mix(in srgb, var(--color-lane-0) 15%, transparent);
+    color: var(--ink-lane-0);
   }
 
   .ref-remote {
-    background: color-mix(in srgb, var(--color-text-muted) 20%, transparent);
+    background: color-mix(in srgb, var(--color-text-muted) 12%, transparent);
     color: var(--color-text-muted);
   }
 
   .ref-tag {
-    background: color-mix(in srgb, var(--color-lane-2) 20%, transparent);
-    color: var(--color-lane-2);
+    background: color-mix(in srgb, var(--color-lane-2) 15%, transparent);
+    color: var(--ink-lane-2);
   }
 
   .signature {
@@ -275,9 +291,9 @@
   .bisect-bad, .bisect-first-bad { color: var(--color-diff-del-text); }
   .bisect-first-bad { background: var(--color-diff-del-bg); font-weight: 600; }
   .bisect-skip { color: var(--color-text-muted); }
-  .bisect-testing { color: var(--color-accent); }
+  .bisect-testing { color: var(--ink-accent); }
   .sig-good { color: var(--color-diff-add-text); }
-  .sig-warn { color: var(--color-lane-2); }
+  .sig-warn { color: var(--ink-lane-2); }
   .sig-bad { color: var(--color-diff-del-text); }
 
   .summary {
@@ -296,9 +312,8 @@
   .unpushed {
     display: flex;
     align-items: center;
-    color: var(--color-lane-2);
+    color: var(--ink-lane-2);
     flex-shrink: 0;
-    opacity: 0.8;
   }
 
   /* Fixed-width columns; widths are CSS vars set by CommitGraph so the
@@ -320,7 +335,7 @@
 
   .oid {
     font-family: var(--font-mono);
-    color: var(--color-accent);
+    color: var(--ink-accent);
     width: var(--graph-col-sha, 64px);
   }
 
