@@ -20,7 +20,8 @@ flatpak install ./Twig_<version>_x86_64.flatpak
 flatpak run dev.hoxton.Twig
 ```
 
-The runtime comes from Flathub. A bundle doesn't update by itself: install the next one
+The runtime comes from Flathub. A bundle doesn't update by itself: Twig says when a new
+version is out and links to it (`TWIG_UPDATES=notify` in the manifest), and you install it
 the same way.
 
 ## Build locally
@@ -63,8 +64,6 @@ flatpak run dev.hoxton.Twig
 
 Commit signing with GPG uses the sandbox's own `gpg`; to sign with your host keys, add
 `--filesystem=xdg-run/gnupg:ro` (e.g. with Flatseal). SSH signing works through the agent.
-
-The in-app updater stays off in the Flatpak (Flatpak updates the app).
 
 ## Every release
 

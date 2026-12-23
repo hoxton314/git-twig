@@ -193,6 +193,7 @@ export const en = {
   "updater.downloadingLabel": "Downloading update",
   "updater.downloading": "Downloading…",
   "updater.updateRestart": "Update & Restart",
+  "updater.download": "Open download page",
   "updater.skipVersion": "Skip this version",
   "updater.later": "Later",
 
@@ -450,6 +451,7 @@ export const pl: Translation<typeof en> = {
   "updater.downloadingLabel": "Pobieranie aktualizacji",
   "updater.downloading": "Pobieranie…",
   "updater.updateRestart": "Zaktualizuj i uruchom ponownie",
+  "updater.download": "Otwórz stronę pobierania",
   "updater.skipVersion": "Pomiń tę wersję",
   "updater.later": "Później",
 

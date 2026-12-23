@@ -107,7 +107,7 @@ pub fn run() {
             commands::github::github_list_branches,
             // Window
             commands::window::is_tiling_wm,
-            commands::updater::updater_supported,
+            commands::updater::updater_mode,
             // Commit context menu & undo history (reflog)
             commands::commit_ops::checkout_commit,
             commands::commit_ops::cherry_pick_commit,

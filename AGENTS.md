@@ -203,7 +203,7 @@ Lane colors:       #7aa2f7, #9ece6a, #e0af68, #f7768e, #bb9af7, #2ac3de
 
 ### Auto-updater
 
-`createUpdaterArtifacts` is on, so release builds emit `.sig` files and tauri-action publishes `latest.json` (`linux-x86_64-deb`, `linux-x86_64-rpm`, `darwin-*`, `windows-x86_64`). The `verify-updater-json` CI job fails the release if a platform is missing. `UpdateChecker.svelte` only checks when `updater_supported` (`commands/updater.rs`) says the running binary is owned by the package type it was bundled as -- the AUR `twig-bin` package reuses the `.deb` binary but must update through pacman, and dev builds have no bundle type. The release stays a draft until published manually; `releases/latest/download/latest.json` only resolves after that.
+`createUpdaterArtifacts` is on, so release builds emit `.sig` files and tauri-action publishes `latest.json` (`linux-x86_64-deb`, `linux-x86_64-rpm`, `darwin-*`, `windows-x86_64`). The `verify-updater-json` CI job fails the release if a platform is missing. `UpdateChecker.svelte` only checks when `updater_mode` (`commands/updater.rs`) isn't `none`. `install` means the running binary is owned by the package type it was bundled as -- the AUR `twig-bin` package reuses the `.deb` binary but must update through pacman, and dev builds have no bundle type. `notify` is the Flatpak bundle from the releases page: it can only link to the download. The release stays a draft until published manually; `releases/latest/download/latest.json` only resolves after that.
 
 ### LFS
 

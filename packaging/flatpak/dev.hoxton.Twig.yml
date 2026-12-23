@@ -30,6 +30,8 @@ finish-args:
   - --talk-name=org.freedesktop.secrets
   # "New upstream commits" / "CI finished" notifications.
   - --talk-name=org.freedesktop.Notifications
+  # Flatpak doesn't update a bundle, so Twig says when a new version is out.
+  - --env=TWIG_UPDATES=notify
 
 modules:
   # The Platform runtime has no git; Twig drives the git CLI for every write.

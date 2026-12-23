@@ -98,9 +98,14 @@ export function isTilingWm(): Promise<boolean> {
   return invoke<boolean>("is_tiling_wm");
 }
 
-/** False for installs the in-app updater must not touch (AUR, dev builds). */
-export function updaterSupported(): Promise<boolean> {
-  return invoke<boolean>("updater_supported");
+/**
+ * `install`: Twig updates itself. `notify`: it links to the download (Flatpak
+ * bundle). `none`: a package manager does it, or this is a dev build.
+ */
+export type UpdaterMode = "install" | "notify" | "none";
+
+export function updaterMode(): Promise<UpdaterMode> {
+  return invoke<UpdaterMode>("updater_mode");
 }
 
 // ── App shell (status bar, recent repos, settings import/export) ──────
