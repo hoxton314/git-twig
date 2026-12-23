@@ -59,14 +59,14 @@
   {:else}
     <div class="players" class:two-up={isModified}>
       {#if oldSrc}
-        <div class="player-panel" class:removed={!hasNew}>
+        <div class="player-panel">
           <div class="panel-label">
             <span class="label-text {!hasNew ? 'label-removed' : 'label-old'}">
               {!hasNew ? $t("diff.deleted") : $t("diff.previous")}
             </span>
             <span class="meta">{formatSize(oldSrc)}</span>
           </div>
-          <audio controls preload="metadata" src={oldSrc}></audio>
+          <audio controls preload="metadata" src={oldSrc} aria-label={hasNew ? $t("diff.previous") : $t("diff.deleted")}></audio>
         </div>
       {/if}
       {#if newSrc}
@@ -77,7 +77,7 @@
             </span>
             <span class="meta">{formatSize(newSrc)}</span>
           </div>
-          <audio controls preload="metadata" src={newSrc}></audio>
+          <audio controls preload="metadata" src={newSrc} aria-label={hasOld ? $t("diff.current") : $t("diff.added")}></audio>
         </div>
       {/if}
     </div>
@@ -121,10 +121,6 @@
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: 6px;
-  }
-
-  .player-panel.removed {
-    opacity: 0.75;
   }
 
   .panel-label {

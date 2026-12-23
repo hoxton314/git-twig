@@ -13,6 +13,7 @@
   import { showBlame } from "../../lib/stores/fileviews";
   import { toastError } from "../../lib/stores/toasts";
   import { t, tr } from "../../lib/i18n";
+  import { roving } from "../../lib/a11y/roving";
   import * as tauri from "../../lib/tauri";
   import type { GrepResult } from "../../lib/types/git";
   import { ChevronDown, ChevronRight, ExternalLink, Loader2, X } from "lucide-svelte";
@@ -212,7 +213,7 @@
         {#if loading}
           <Loader2 size={13} class="spinner" /> {$t("search.searching")}
         {:else if error}
-          <span class="error">{error}</span>
+          <span class="error" role="alert">{error}</span>
         {:else if result}
           {$t("search.summary", {
             matches: $t("search.matchCount", { count: result.total, n: result.total.toLocaleString() }),
@@ -225,7 +226,7 @@
       </div>
 
       {#if result && result.files.length > 0}
-        <div class="results">
+        <div class="results" role="group" aria-label={$t("search.results")} use:roving={{ items: "button" }}>
           {#each result.files as file (file.path)}
             <div class="file">
               <div class="file-head">
@@ -269,9 +270,8 @@
     color: var(--color-text-primary);
     font-family: var(--font-mono);
     font-size: 12px;
-    outline: none;
   }
-  .query:focus, .paths:focus { border-color: var(--color-accent); }
+  .query:focus, .paths:focus { border-color: var(--ink-accent); }
   .opt {
     display: flex;
     align-items: center;
@@ -284,9 +284,9 @@
   }
   .opt input { margin: 0; accent-color: var(--color-accent); }
   .scope { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--color-text-muted); white-space: nowrap; }
-  .scope code { font-family: var(--font-mono); color: var(--color-accent); }
+  .scope code { font-family: var(--font-mono); color: var(--ink-accent); }
   .clear, .icon-btn {
-    display: flex;
+    display: flex; align-items: center; justify-content: center;
     background: none;
     border: none;
     padding: 2px;
@@ -341,7 +341,7 @@
     text-align: left;
     cursor: pointer;
   }
-  .match:hover, .match:focus-visible { background: var(--color-surface); outline: none; }
+  .match:hover, .match:focus-visible { background: var(--color-surface); }
   .ln { flex-shrink: 0; width: 48px; padding-right: 8px; text-align: right; color: var(--color-text-muted); }
   .text { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
   mark { background: var(--color-search-hit-bg); color: var(--color-search-hit-text); border-radius: 2px; }

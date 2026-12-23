@@ -52,16 +52,6 @@
 
   let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
 
-  // Keyboard activation for div[role=button] headers. Ignores keys from
-  // nested buttons so pressing Enter on "Stage all" doesn't also collapse.
-  function activateOnKey(e: KeyboardEvent, fn: () => void) {
-    if (e.target !== e.currentTarget) return;
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      fn();
-    }
-  }
-
   let selectRequest = 0;
   async function selectFile(file: FileStatus, area: Area) {
     if (!repoPath) return;
@@ -387,36 +377,33 @@
 </div>
 
 <!-- Unstaged files -->
-<div class="file-section">
-  <div
-    class="section-header"
-    onclick={() => (unstagedExpanded = !unstagedExpanded)}
-    onkeydown={(e) => activateOnKey(e, () => (unstagedExpanded = !unstagedExpanded))}
-    role="button"
-    tabindex="0"
-    aria-expanded={unstagedExpanded}
-  >
-    {#if unstagedExpanded}
-      <ChevronDown size={14} />
-    {:else}
-      <ChevronRight size={14} />
-    {/if}
-    <span class="section-title">{$t("staging.unstaged")}</span>
-    <span class="section-count">
-      {filtering ? `${unstaged.length} / ${status.unstaged.length}` : status.unstaged.length}
-    </span>
+<div class="file-section" style:--rows={unstagedExpanded ? Math.min(3, Math.max(1, unstaged.length)) : 0}>
+  <div class="section-header">
+    <button class="section-toggle" onclick={() => (unstagedExpanded = !unstagedExpanded)} aria-expanded={unstagedExpanded}>
+      {#if unstagedExpanded}
+        <ChevronDown size={14} />
+      {:else}
+        <ChevronRight size={14} />
+      {/if}
+      <span class="section-title">{$t("staging.unstaged")}</span>
+      <span class="section-count">
+        {filtering ? `${unstaged.length} / ${status.unstaged.length}` : status.unstaged.length}
+      </span>
+    </button>
     {#if unstaged.length > 0}
       <button
         class="stage-all-btn danger"
-        onclick={(e) => { e.stopPropagation(); discard(unstaged); }}
+        onclick={() => discard(unstaged)}
         title={filtering ? $t("staging.discardShown", { count: unstaged.length }) : $t("staging.discardAll")}
+        aria-label={filtering ? $t("staging.discardShown", { count: unstaged.length }) : $t("staging.discardAll")}
       >
         <Trash2 size={12} />
       </button>
       <button
         class="stage-all-btn"
-        onclick={(e) => { e.stopPropagation(); stage(unstaged); }}
+        onclick={() => stage(unstaged)}
         title={filtering ? $t("staging.stageShown", { count: unstaged.length }) : $t("staging.stageAll")}
+        aria-label={filtering ? $t("staging.stageShown", { count: unstaged.length }) : $t("staging.stageAll")}
       >
         <Plus size={12} />
       </button>
@@ -426,6 +413,7 @@
   {#if unstagedExpanded}
     <FileList
       files={unstaged}
+      label={$t("staging.unstaged")}
       tree={treeView}
       selectedPath={selectedFile?.area === "unstaged" ? selectedFile.path : null}
       emptyText={filtering && status.unstaged.length > 0 ? $t("staging.noMatchingFiles") : $t("staging.noUnstaged")}
@@ -437,29 +425,25 @@
 </div>
 
 <!-- Staged files -->
-<div class="file-section">
-  <div
-    class="section-header"
-    onclick={() => (stagedExpanded = !stagedExpanded)}
-    onkeydown={(e) => activateOnKey(e, () => (stagedExpanded = !stagedExpanded))}
-    role="button"
-    tabindex="0"
-    aria-expanded={stagedExpanded}
-  >
-    {#if stagedExpanded}
-      <ChevronDown size={14} />
-    {:else}
-      <ChevronRight size={14} />
-    {/if}
-    <span class="section-title">{$t("staging.staged")}</span>
-    <span class="section-count">
-      {filtering ? `${staged.length} / ${status.staged.length}` : status.staged.length}
-    </span>
+<div class="file-section" style:--rows={stagedExpanded ? Math.min(3, Math.max(1, staged.length)) : 0}>
+  <div class="section-header">
+    <button class="section-toggle" onclick={() => (stagedExpanded = !stagedExpanded)} aria-expanded={stagedExpanded}>
+      {#if stagedExpanded}
+        <ChevronDown size={14} />
+      {:else}
+        <ChevronRight size={14} />
+      {/if}
+      <span class="section-title">{$t("staging.staged")}</span>
+      <span class="section-count">
+        {filtering ? `${staged.length} / ${status.staged.length}` : status.staged.length}
+      </span>
+    </button>
     {#if staged.length > 0}
       <button
         class="stage-all-btn danger"
-        onclick={(e) => { e.stopPropagation(); unstage(staged); }}
+        onclick={() => unstage(staged)}
         title={filtering ? $t("staging.unstageShown", { count: staged.length }) : $t("staging.unstageAll")}
+        aria-label={filtering ? $t("staging.unstageShown", { count: staged.length }) : $t("staging.unstageAll")}
       >
         <Minus size={12} />
       </button>
@@ -469,6 +453,7 @@
   {#if stagedExpanded}
     <FileList
       files={staged}
+      label={$t("staging.staged")}
       tree={treeView}
       selectedPath={selectedFile?.area === "staged" ? selectedFile.path : null}
       emptyText={filtering && status.staged.length > 0 ? $t("staging.noMatchingFiles") : $t("staging.noStaged")}
@@ -508,14 +493,15 @@
   }
 
   .filter-box:focus-within {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
+    box-shadow: inset 0 0 0 1px var(--ink-accent);
   }
 
   .filter-input {
     flex: 1;
     min-width: 0;
     border: none;
-    outline: none;
+    outline: none; /* focus: shown by the box around it */
     background: transparent;
     color: var(--color-text-primary);
     font-size: 11px;
@@ -541,8 +527,9 @@
   }
 
   .clear-btn {
-    width: 16px;
-    height: 16px;
+    width: 24px;
+    height: 24px;
+    margin-right: -6px;
   }
 
   .view-btn {
@@ -562,18 +549,19 @@
      always stays reachable in short windows. */
   .file-section {
     flex-shrink: 1;
-    min-height: 0;
+    /* The header and up to three rows (--rows) always stay visible. */
+    min-height: calc(27px + var(--rows, 0) * 24px);
     display: flex;
     flex-direction: column;
   }
 
   .section-header {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     width: 100%;
-    padding: 6px 8px;
-    border: none;
+    padding: 2px 8px;
     border-bottom: 1px solid var(--color-border);
     background: var(--color-surface);
     color: var(--color-text-muted);
@@ -581,43 +569,60 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.3px;
-    cursor: pointer;
+  }
+
+  .section-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-transform: inherit;
+    letter-spacing: inherit;
     text-align: left;
+    cursor: pointer;
+  }
+
+  /* The whole header row toggles, not just the text. */
+  .section-toggle::before {
+    content: "";
+    position: absolute;
+    inset: 0;
   }
 
   .section-header:hover {
     background: var(--color-surface-elevated);
   }
 
-  .section-header:focus-visible {
-    outline: 1px solid var(--color-accent);
-    outline-offset: -1px;
-  }
-
   .section-count {
     margin-left: auto;
-    opacity: 0.6;
     font-weight: 400;
   }
 
   .stage-all-btn {
+    /* Above the toggle's click area. */
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
     border: none;
     border-radius: 3px;
     background: transparent;
     color: var(--color-text-muted);
     cursor: pointer;
     padding: 0;
-    margin-left: 4px;
   }
 
   .stage-all-btn:hover {
     background: color-mix(in srgb, var(--color-accent) 20%, transparent);
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 
   .stage-all-btn.danger:hover {

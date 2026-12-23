@@ -215,5 +215,5 @@
     font-size: 12px;
     cursor: pointer;
   }
-  .btn-secondary:hover { border-color: var(--color-accent); }
+  .btn-secondary:hover { border-color: var(--ink-accent); }
 </style>

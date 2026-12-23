@@ -4,6 +4,7 @@ import { AREAS } from "./catalog";
 
 /** Polish messages, merged from the area catalogs. */
 export const pl: Record<MessageKey, Message> = {
+  ...AREAS.a11y.pl,
   ...AREAS.shell.pl,
   ...AREAS.app.pl,
   ...AREAS.branches.pl,

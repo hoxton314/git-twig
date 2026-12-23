@@ -25,7 +25,10 @@
   let field = $state<HTMLTextAreaElement | null>(null);
 
   onMount(() => {
-    if (focus) field?.focus();
+    if (!focus) return;
+    field?.focus();
+    // Focusing shows the text field; the buttons below it belong to it.
+    field?.closest(".comment-box")?.scrollIntoView({ block: "nearest" });
   });
 
   async function send(how: (text: string) => Promise<boolean> | boolean) {
@@ -100,8 +103,7 @@
   }
 
   textarea:focus {
-    outline: none;
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .buttons {
@@ -121,13 +123,13 @@
   }
 
   .btn:hover:not(:disabled) {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .btn.primary {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
     background: var(--color-accent);
-    color: var(--color-bg);
+    color: var(--color-on-accent);
   }
 
   .btn:disabled {

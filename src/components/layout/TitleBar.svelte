@@ -25,13 +25,13 @@
 <div class="title-bar" data-tauri-drag-region>
   <span class="title">Twig</span>{#if version}<span class="version">v{version}</span>{/if}
   <span class="spacer"></span>
-  <button class="win-btn" onclick={minimize} title={$t("windows.minimize")}>
+  <button class="win-btn" onclick={minimize} title={$t("windows.minimize")} aria-label={$t("windows.minimize")}>
     <Minus size={14} />
   </button>
-  <button class="win-btn" onclick={toggleMaximize} title={$t("windows.maximize")}>
+  <button class="win-btn" onclick={toggleMaximize} title={$t("windows.maximize")} aria-label={$t("windows.maximize")}>
     <Square size={11} />
   </button>
-  <button class="win-btn win-close" onclick={close} title={$t("common.close")}>
+  <button class="win-btn win-close" onclick={close} title={$t("common.close")} aria-label={$t("common.close")}>
     <X size={14} />
   </button>
 </div>
@@ -58,7 +58,6 @@
   .version {
     font-size: 12px;
     color: var(--color-text-muted);
-    opacity: 0.6;
     margin-left: 6px;
   }
 

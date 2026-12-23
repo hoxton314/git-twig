@@ -35,26 +35,19 @@
   } from "lucide-svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { buildTree, visibleRows } from "./fileTree";
-  import { t, type MessageKey } from "../../lib/i18n";
-
-  const STATUS_LABELS: Record<string, MessageKey> = {
-    added: "staging.statusAdded",
-    modified: "staging.statusModified",
-    deleted: "staging.statusDeleted",
-    renamed: "staging.statusRenamed",
-    copied: "staging.statusCopied",
-    typechange: "staging.statusTypechange",
-    untracked: "staging.statusUntracked",
-    conflicted: "staging.statusConflicted",
-  };
+  import { t } from "../../lib/i18n";
+  import { FILE_STATUS_LABELS } from "../../lib/fileStatus";
+  import { roving } from "../../lib/a11y/roving";
 
   function statusLabel(status: string): string {
-    const key = STATUS_LABELS[status];
+    const key = FILE_STATUS_LABELS[status];
     return key ? $t(key) : status;
   }
 
   interface Props {
     files: FileStatus[];
+    /** Accessible name of the list. */
+    label: string;
     tree: boolean;
     /** Path of the selected file in this list, if any. */
     selectedPath: string | null;
@@ -64,12 +57,10 @@
     onmenu: (target: MenuTarget, x: number, y: number) => void;
   }
 
-  let { files, tree, selectedPath, emptyText, actions, onselect, onmenu }: Props = $props();
+  let { files, label: listLabel, tree, selectedPath, emptyText, actions, onselect, onmenu }: Props = $props();
 
   const collapsed = new SvelteSet<string>();
   const rows = $derived(tree ? visibleRows(buildTree(files), collapsed) : []);
-
-  let listEl = $state<HTMLDivElement | null>(null);
 
   function statusIcon(status: string) {
     switch (status) {
@@ -114,17 +105,9 @@
     onmenu(target, rect.left + 24, rect.bottom);
   }
 
-  function moveFocus(from: HTMLElement, delta: number) {
-    if (!listEl) return;
-    const items = Array.from(listEl.querySelectorAll<HTMLElement>("[data-row]"));
-    const i = items.indexOf(from);
-    const next = items[i + delta];
-    if (next) next.focus();
-  }
-
   // Keyboard handling for rows: Enter/Space activates, the ContextMenu key
-  // (or Shift+F10) opens the context menu, arrows move between rows and
-  // Left/Right collapse/expand folders. Keys from nested buttons are ignored.
+  // (or Shift+F10) opens the context menu. Moving between rows and opening
+  // folders with the arrows is `roving`. Keys from nested buttons are ignored.
   function onRowKey(e: KeyboardEvent, target: MenuTarget, activate: () => void) {
     if (e.target !== e.currentTarget) return;
     const el = e.currentTarget as HTMLElement;
@@ -134,18 +117,6 @@
     } else if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       activate();
-    } else if (e.key === "ArrowDown") {
-      e.preventDefault();
-      moveFocus(el, 1);
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      moveFocus(el, -1);
-    } else if (target.kind === "folder" && e.key === "ArrowLeft" && !collapsed.has(target.path)) {
-      e.preventDefault();
-      collapsed.add(target.path);
-    } else if (target.kind === "folder" && e.key === "ArrowRight" && collapsed.has(target.path)) {
-      e.preventDefault();
-      collapsed.delete(target.path);
     }
   }
 
@@ -166,10 +137,12 @@
     onclick={() => onselect(file)}
     oncontextmenu={(e) => onRowMenu(e, target)}
     onkeydown={(e) => onRowKey(e, target, () => onselect(file))}
-    role="button"
-    tabindex="0"
+    role="treeitem"
+    tabindex="-1"
+    aria-level={depth + 1}
+    aria-selected={selectedPath === file.path}
+    aria-label="{file.path}, {statusLabel(file.status)}"
     data-row
-    aria-haspopup="menu"
   >
     <Icon size={13} color={statusColor(file.status)} />
     <span class="file-name" title="{file.path} ({statusLabel(file.status)})">{label}</span>
@@ -187,10 +160,21 @@
   </div>
 {/snippet}
 
-<div class="file-list" bind:this={listEl}>
-  {#if files.length === 0}
-    <div class="empty-msg">{emptyText}</div>
-  {:else if tree}
+{#if files.length === 0}
+  <div class="empty-msg">{emptyText}</div>
+{:else}
+<!-- A tree, not a listbox: its rows may hold buttons. -->
+<div
+  class="file-list"
+  role="tree"
+  aria-label={listLabel}
+  use:roving={{
+    items: "[data-row]",
+    current: ".selected",
+    onexpand: (row) => row.dataset.dir !== undefined && toggleDir(row.dataset.dir),
+  }}
+>
+  {#if tree}
     {#each rows as row (row.node.kind === "dir" ? `d:${row.node.path}` : `f:${row.node.file.path}`)}
       {#if row.node.kind === "dir"}
         {@const dir = row.node}
@@ -202,11 +186,14 @@
           onclick={() => toggleDir(dir.path)}
           oncontextmenu={(e) => onRowMenu(e, target)}
           onkeydown={(e) => onRowKey(e, target, () => toggleDir(dir.path))}
-          role="button"
-          tabindex="0"
-          data-row
+          role="treeitem"
+          tabindex="-1"
+          aria-level={row.depth + 1}
+          aria-selected={false}
           aria-expanded={open}
-          aria-haspopup="menu"
+          aria-label={$t("staging.folderLabel", { path: dir.path, count: dir.files.length })}
+          data-row
+          data-dir={dir.path}
         >
           {#if open}
             <ChevronDown size={12} />
@@ -239,6 +226,7 @@
     {/each}
   {/if}
 </div>
+{/if}
 
 <style>
   .file-list {
@@ -251,9 +239,9 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 3px 8px 3px 16px;
-    /* Fits the 18px action buttons shown on hover/selection without the
-       row growing and the list jumping. */
+    /* The row is as high as the action buttons shown on hover/selection, so
+       it doesn't grow with them and the list doesn't jump. */
+    padding: 0 8px 0 16px;
     min-height: 24px;
     cursor: pointer;
     transition: background 0.1s;
@@ -267,7 +255,7 @@
 
   .file-item.selected {
     background: var(--color-surface-elevated);
-    border-left-color: var(--color-accent);
+    border-left-color: var(--ink-accent);
   }
 
   .folder-item {
@@ -290,15 +278,14 @@
 
   .folder-count {
     font-size: 10px;
-    opacity: 0.7;
   }
 
   .action-btn {
     display: none;
     align-items: center;
     justify-content: center;
-    width: 18px;
-    height: 18px;
+    width: 24px;
+    height: 24px;
     border: none;
     border-radius: 3px;
     background: transparent;
@@ -312,11 +299,6 @@
   .file-item:focus-within .action-btn,
   .file-item.selected .action-btn {
     display: flex;
-  }
-
-  .file-item:focus-visible {
-    outline: 1px solid var(--color-accent);
-    outline-offset: -1px;
   }
 
   .action-btn.stage:hover {

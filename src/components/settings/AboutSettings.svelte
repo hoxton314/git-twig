@@ -95,8 +95,8 @@
 
       {#if notesHtml}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class="release-notes" onclick={onNotesClick} aria-label={$t("settings.about.notesAria", { version: u.version })}>
+        <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+        <div class="release-notes" role="region" onclick={onNotesClick} aria-label={$t("settings.about.notesAria", { version: u.version })}>
           <!-- Safe: renderMarkdown escapes all input and only emits whitelisted tags. -->
           {@html notesHtml}
         </div>
@@ -180,7 +180,7 @@
     padding: 0;
     border: none;
     background: transparent;
-    color: var(--color-accent);
+    color: var(--ink-accent);
     font-size: 12px;
     cursor: pointer;
   }
@@ -244,7 +244,7 @@
   }
 
   .status-line :global(.accent) {
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 
   .status-line :global(.spin) {
@@ -284,7 +284,7 @@
   }
 
   .btn-secondary:hover:not(:disabled) {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .btn-secondary:disabled {
@@ -293,7 +293,7 @@
   }
 
   .btn-primary {
-    border: 1px solid var(--color-accent);
+    border: 1px solid var(--ink-accent);
     background: var(--color-accent);
     color: var(--color-on-accent);
     font-weight: 600;
@@ -345,7 +345,7 @@
   }
 
   .release-notes :global(a) {
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 
   /* Toggle switch */

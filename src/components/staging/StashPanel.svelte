@@ -29,6 +29,7 @@
   import FilePicker from "../history/FilePicker.svelte";
   import StashViewer, { type StashAction } from "./StashViewer.svelte";
   import { t, tr, type MessageKey } from "../../lib/i18n";
+  import { roving } from "../../lib/a11y/roving";
 
   type FileTag = "untracked" | "unstaged" | "partly staged" | "staged";
   const TAG_LABELS: Record<FileTag, MessageKey> = {
@@ -264,19 +265,7 @@
 </script>
 
 <div class="stash-section">
-  <div
-    class="section-header"
-    onclick={() => (expanded = !expanded)}
-    onkeydown={(e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        expanded = !expanded;
-      }
-    }}
-    role="button"
-    tabindex="0"
-    aria-expanded={expanded}
-  >
+  <button class="section-header" onclick={() => (expanded = !expanded)} aria-expanded={expanded}>
     {#if expanded}
       <ChevronDown size={14} />
     {:else}
@@ -285,7 +274,7 @@
     <Archive size={12} />
     <span class="section-title">{$t("stash.title")}</span>
     <span class="section-count">{details.length}</span>
-  </div>
+  </button>
 
   {#if expanded}
     <div class="stash-content">
@@ -295,6 +284,7 @@
           class="stash-input"
           type="text"
           placeholder={$t("stash.messagePlaceholder")}
+          aria-label={$t("stash.message")}
           bind:value={stashMessage}
           onkeydown={(e) => e.key === "Enter" && !e.isComposing && handleStashPush()}
         />
@@ -303,6 +293,7 @@
           onclick={handleStashPush}
           disabled={busy}
           title={onlyFiles.length > 0 ? $t("stash.pushSelected", { count: onlyFiles.length }) : $t("stash.push")}
+          aria-label={onlyFiles.length > 0 ? $t("stash.pushSelected", { count: onlyFiles.length }) : $t("stash.push")}
         >
           {#if loading}
             <Loader2 size={12} class="spinner" />
@@ -338,12 +329,19 @@
       </div>
 
       <!-- Stash entries -->
-      <div class="stash-list">
+      {#if details.length === 0}
+        <div class="empty-msg">{$t("stash.empty")}</div>
+      {:else}
+      <!-- A tree, not a listbox: its rows hold buttons. -->
+      <div class="stash-list" role="tree" aria-label={$t("stash.title")} use:roving={{ items: ".stash-item" }}>
         {#each details as entry (entry.oid)}
           <div
             class="stash-item"
-            role="button"
-            tabindex="0"
+            role="treeitem"
+            tabindex="-1"
+            aria-level={1}
+            aria-selected={viewing?.oid === entry.oid}
+            aria-label="{entry.message}, {formatTime(entry.timestamp)}"
             onclick={() => (viewing = entry)}
             onkeydown={(e) => (e.key === "Enter" || e.key === " ") && e.target === e.currentTarget && (e.preventDefault(), (viewing = entry))}
             oncontextmenu={(e) => openMenu(e, entry)}
@@ -364,6 +362,7 @@
                   onclick={(e) => { e.stopPropagation(); act("pop", entry); }}
                   disabled={busy}
                   title={$t("stash.popTitle")}
+                  aria-label={$t("stash.popTitle")}
                 >
                   <ArchiveRestore size={12} />
                 </button>
@@ -372,6 +371,7 @@
                   onclick={(e) => { e.stopPropagation(); act("apply", entry); }}
                   disabled={busy}
                   title={$t("stash.applyTitle")}
+                  aria-label={$t("stash.applyTitle")}
                 >
                   <Copy size={12} />
                 </button>
@@ -380,16 +380,16 @@
                   onclick={(e) => { e.stopPropagation(); act("drop", entry); }}
                   disabled={busy}
                   title={$t("stash.drop")}
+                  aria-label={$t("stash.drop")}
                 >
                   <Trash2 size={12} />
                 </button>
               {/if}
             </div>
           </div>
-        {:else}
-          <div class="empty-msg">{$t("stash.empty")}</div>
         {/each}
       </div>
+      {/if}
     </div>
   {/if}
 </div>
@@ -447,8 +447,7 @@
 
 <style>
   .stash-section {
-    flex-shrink: 1;
-    min-height: 0;
+    flex-shrink: 0;
     display: flex;
     flex-direction: column;
   }
@@ -477,7 +476,6 @@
 
   .section-count {
     margin-left: auto;
-    opacity: 0.6;
     font-weight: 400;
   }
 
@@ -500,12 +498,11 @@
     color: var(--color-text-primary);
     font-size: 11px;
     font-family: inherit;
-    outline: none;
     min-width: 0;
   }
 
   .stash-input:focus {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .stash-input::placeholder {
@@ -581,9 +578,10 @@
     gap: 2px;
     flex-shrink: 0;
     align-items: center;
-    /* Width of the three 20px buttons, so the spinner shown while an action
-       runs doesn't re-flow the stash message. */
-    min-width: 64px;
+    /* Size of the three 24px buttons, so the spinner shown while an action
+       runs doesn't re-flow the list. */
+    min-width: 76px;
+    min-height: 24px;
     justify-content: flex-end;
   }
 
@@ -591,8 +589,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
     border: none;
     border-radius: 3px;
     background: transparent;
@@ -603,7 +601,7 @@
 
   .stash-action-btn:hover:not(:disabled) {
     background: color-mix(in srgb, var(--color-accent) 20%, transparent);
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 
   .stash-action-btn.delete:hover:not(:disabled) {
@@ -643,7 +641,8 @@
   .stash-options {
     display: flex;
     align-items: center;
-    gap: 10px;
+    flex-wrap: wrap;
+    gap: 2px 10px;
     padding: 0 8px 6px;
     font-size: 11px;
     color: var(--color-text-muted);
@@ -653,6 +652,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
+    min-height: 24px;
     cursor: pointer;
   }
 
@@ -662,6 +662,7 @@
     align-items: center;
     gap: 4px;
     margin-left: auto;
+    min-height: 24px;
     padding: 1px 6px;
     border: 1px solid var(--color-border);
     border-radius: 3px;
@@ -673,7 +674,7 @@
 
   .files-btn:hover:not(:disabled) {
     color: var(--color-text-primary);
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .files-btn:disabled {
@@ -690,19 +691,22 @@
   .chip-main {
     margin-left: 0;
     border-radius: 3px 0 0 3px;
-    border-color: var(--color-accent);
-    color: var(--color-accent);
+    border-color: var(--ink-accent);
+    color: var(--ink-accent);
   }
 
   .chip-x {
     display: inline-flex;
     align-items: center;
-    padding: 2px 4px;
-    border: 1px solid var(--color-accent);
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--ink-accent);
     border-left: none;
     border-radius: 0 3px 3px 0;
     background: transparent;
-    color: var(--color-accent);
+    color: var(--ink-accent);
     cursor: pointer;
   }
 
@@ -727,11 +731,10 @@
     background: var(--color-bg);
     color: var(--color-text-primary);
     font-size: 13px;
-    outline: none;
   }
 
   .prompt-form input:focus {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .prompt-hint {
@@ -763,7 +766,7 @@
 
   .prompt-btn.primary {
     background: var(--color-accent);
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
     color: var(--color-on-accent);
   }
 </style>

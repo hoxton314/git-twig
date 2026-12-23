@@ -171,7 +171,7 @@
     <div class="setting-label">
       <span class="label-text">{$t("hosting.connectionStatus")}</span>
     </div>
-    <div class="setting-control">
+    <div class="setting-control" role="status">
       {#if status === "loading"}
         <div class="status-badge muted"><Loader2 size={14} class="spinner" /><span>{$t("hosting.verifying")}</span></div>
       {:else if status === "connected" && user}
@@ -232,7 +232,7 @@
   }
 
   .link {
-    color: var(--color-accent);
+    color: var(--ink-accent);
     cursor: pointer;
     text-decoration: underline;
     text-decoration-style: dotted;
@@ -270,8 +270,7 @@
 
   .text-input:focus,
   .token-input:focus {
-    outline: none;
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .token-input:disabled {
@@ -289,7 +288,7 @@
   }
 
   .btn-secondary:hover:not(:disabled) {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .btn-secondary:disabled {

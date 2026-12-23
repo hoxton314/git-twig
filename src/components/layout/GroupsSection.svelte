@@ -163,12 +163,11 @@
     flex: 1;
     min-width: 0;
     padding: 3px 6px;
-    border: 1px solid var(--color-accent);
+    border: 1px solid var(--ink-accent);
     border-radius: 4px;
     background: var(--color-bg);
     color: var(--color-text-primary);
     font-size: 13px;
-    outline: none;
   }
   .members { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px 8px; }
   .member { display: flex; align-items: center; border: 1px solid var(--color-border); border-radius: 4px; background: var(--color-bg); }
@@ -184,10 +183,10 @@
     cursor: pointer;
   }
   .member-open:disabled { cursor: default; color: var(--color-text-muted); }
-  .member-open.active .member-name { color: var(--color-accent); }
+  .member-open.active .member-name { color: var(--ink-accent); }
   .badge { font-size: 10px; color: var(--color-text-muted); }
-  .member.missing { opacity: 0.6; }
-  .icon-btn { display: flex; background: none; border: none; padding: 3px; color: var(--color-text-muted); cursor: pointer; }
+  .member.missing { border-style: dashed; }
+  .icon-btn { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; background: none; border: none; padding: 0; color: var(--color-text-muted); cursor: pointer; }
   .icon-btn:hover { color: var(--color-text-primary); }
   .link-btn { display: flex; align-items: center; gap: 3px; }
   .link-btn:disabled { opacity: 0.5; cursor: default; }

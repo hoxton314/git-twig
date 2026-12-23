@@ -20,7 +20,7 @@
   import { activeRepo, restoreSession, activeRepoPath, openRepos, removeRepo, addRepo, moveRepo, openSettings } from "../../lib/stores/repos";
   import { selectedCommitOid, selectedWorkingFile, refreshAll } from "../../lib/stores/graph";
   import { diffPanelRatio, sidebarWidth, sidebarOpen, stagingWidth, currentView } from "../../lib/stores/ui";
-  import { loadSettings, settings, flushSettings, applyRemoteSettings } from "../../lib/stores/settings";
+  import { loadSettings, settings, flushSettings, applyRemoteSettings, changeZoom } from "../../lib/stores/settings";
   import { initAutoFetch } from "../../lib/stores/autofetch";
   import { initCiWatch } from "../../lib/ciWatch";
   import { onWindowClosing, openNewWindow, restoreSavedWindows } from "../../lib/windows";
@@ -50,7 +50,9 @@
   import NewRepoDialog from "./NewRepoDialog.svelte";
   import { openNewRepoDialog } from "../../lib/newRepo";
   import { invalidateCi } from "../../lib/stores/ci";
-  import { tr } from "../../lib/i18n";
+  import { t, tr } from "../../lib/i18n";
+  import ResizeHandle from "../shared/ResizeHandle.svelte";
+  import { focusPanel, trackPanelFocus } from "../../lib/a11y/focus";
 
   let showTitleBar = $state(false);
   let appVersion = $state("");
@@ -106,6 +108,7 @@
     const stopCiWatch = initCiWatch();
     installKeybindings();
     const uninstallPalette = installBuiltinPaletteProviders();
+    const stopPanelTracking = trackPanelFocus();
 
     // ── Keybinding action handlers ─────────────────────────────────
     const unsubs = [
@@ -198,6 +201,11 @@
 
       // ── App shell ──
       onAction("command_palette", togglePalette),
+      onAction("next_panel", () => focusPanel(1)),
+      onAction("prev_panel", () => focusPanel(-1)),
+      onAction("zoom_in", () => changeZoom(1)),
+      onAction("zoom_out", () => changeZoom(-1)),
+      onAction("zoom_reset", () => changeZoom(0)),
       onAction("move_tab_left", () => shiftActiveTab(-1)),
       onAction("move_tab_right", () => shiftActiveTab(1)),
       onAction("toggle_favorite_repo", () => {
@@ -259,6 +267,7 @@
     return () => {
       unsubs.forEach((fn) => fn());
       uninstallPalette();
+      stopPanelTracking();
       unlisten.then((fn) => fn());
       unlistenClose.then((fn) => fn());
       unlistenSync.then((fn) => fn());
@@ -285,7 +294,13 @@
     }
   });
 
-  // ── Drag resize ────────────────────────────────────────────────────
+  // ── Panel sizes (drag, or arrow keys on the focused handle) ────────
+
+  const SIDEBAR = { min: 160, max: 500 };
+  const STAGING = { min: 200, max: 600 };
+  /** Share of the diff panel, in percent. */
+  const DIFF = { min: 10, max: 80 };
+  const clamp = (v: number, { min, max }: { min: number; max: number }) => Math.max(min, Math.min(max, v));
 
   let mainAreaEl: HTMLElement | undefined = $state(undefined);
   let contentEl: HTMLElement | undefined = $state(undefined);
@@ -305,12 +320,12 @@
         if (kind === "diff" && mainAreaEl) {
           const rect = mainAreaEl.getBoundingClientRect();
           const ratio = 1 - (ev.clientY - rect.top) / rect.height;
-          $diffPanelRatio = Math.max(0.1, Math.min(0.8, ratio));
+          $diffPanelRatio = clamp(ratio * 100, DIFF) / 100;
         } else if (kind === "sidebar") {
-          $sidebarWidth = Math.max(160, Math.min(500, ev.clientX));
+          $sidebarWidth = clamp(ev.clientX, SIDEBAR);
         } else if (kind === "staging" && contentEl) {
           const rect = contentEl.getBoundingClientRect();
-          $stagingWidth = Math.max(200, Math.min(600, rect.right - ev.clientX));
+          $stagingWidth = clamp(rect.right - ev.clientX, STAGING);
         }
       };
 
@@ -335,10 +350,12 @@
 </script>
 
 <div class="app-shell">
-  {#if showTitleBar}
-    <TitleBar />
-  {/if}
-  <TabBar />
+  <header data-panel>
+    {#if showTitleBar}
+      <TitleBar />
+    {/if}
+    <TabBar />
+  </header>
 
   {#if view === "settings"}
     <!-- Loaded on first open to keep the main bundle small. -->
@@ -348,39 +365,67 @@
   {:else if repo}
     <div class="content" bind:this={contentEl}>
       <Sidebar />
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div
-        class="resize-handle-v"
-        class:active={dragging === "sidebar"}
-        onmousedown={onDragStart("sidebar")}
-      ></div>
+      {#if $sidebarOpen}
+        <ResizeHandle
+          label={$t("a11y.resizeSidebar")}
+          orientation="vertical"
+          grows="ArrowRight"
+          step={10}
+          {...SIDEBAR}
+          value={sbWidth}
+          valuetext={$t("a11y.pixels", { count: Math.round(sbWidth) })}
+          dragging={dragging === "sidebar"}
+          onmousedown={onDragStart("sidebar")}
+          onchange={(v) => ($sidebarWidth = v)}
+        />
+      {/if}
       <main class="main-area" bind:this={mainAreaEl}>
+        <h1 class="sr-only">{repo.name}</h1>
         <OperationBanner />
-        <div
+        <section
           class="graph-panel"
+          aria-label={$t("a11y.commits")}
+          data-panel
           style="flex: {showDiff ? 1 - panelRatio : 1}"
         >
           <CommitGraph />
-        </div>
+        </section>
         {#if showDiff}
-          <!-- svelte-ignore a11y_no_static_element_interactions -->
-          <div
-            class="panel-divider"
-            class:active={dragging === "diff"}
+          <ResizeHandle
+            label={$t("a11y.resizeDiff")}
+            orientation="horizontal"
+            grows="ArrowUp"
+            step={5}
+            {...DIFF}
+            value={panelRatio * 100}
+            valuetext={$t("a11y.percent", { count: Math.round(panelRatio * 100) })}
+            dragging={dragging === "diff"}
             onmousedown={onDragStart("diff")}
-          ></div>
-          <div class="diff-panel" style="flex: {panelRatio}">
+            onchange={(v) => ($diffPanelRatio = v / 100)}
+          />
+          <section class="diff-panel" aria-label={$t("a11y.diff")} data-panel style="flex: {panelRatio}">
             <DiffViewer />
-          </div>
+          </section>
         {/if}
       </main>
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div
-        class="resize-handle-v"
-        class:active={dragging === "staging"}
+      <ResizeHandle
+        label={$t("a11y.resizeStaging")}
+        orientation="vertical"
+        grows="ArrowLeft"
+        step={10}
+        {...STAGING}
+        value={stWidth}
+        valuetext={$t("a11y.pixels", { count: Math.round(stWidth) })}
+        dragging={dragging === "staging"}
         onmousedown={onDragStart("staging")}
-      ></div>
-      <aside class="staging-panel" style="width: {stWidth}px; min-width: 200px;">
+        onchange={(v) => ($stagingWidth = v)}
+      />
+      <aside
+        class="staging-panel"
+        aria-label={$t("a11y.staging")}
+        data-panel
+        style="width: {stWidth}px; min-width: 200px;"
+      >
         <StagingArea />
       </aside>
     </div>
@@ -390,7 +435,7 @@
   {/if}
 
   {#if !showTitleBar && appVersion && (view === "settings" || !repo)}
-    <span class="version-badge">v{appVersion}</span>
+    <footer class="version-badge">v{appVersion}</footer>
   {/if}
 
   <OperationHost />
@@ -427,13 +472,19 @@
   .content {
     display: flex;
     flex: 1;
-    overflow: hidden;
+    min-height: 0;
+    /* Only a window narrower than the three minimum widths scrolls. */
+    overflow-x: auto;
+    overflow-y: hidden;
   }
 
+  /* In a small window (or with a large zoom) the side panels give way
+     before the graph becomes unreadable. */
   .main-area {
     display: flex;
     flex-direction: column;
     flex: 1;
+    min-width: 240px;
     overflow: hidden;
   }
 
@@ -441,32 +492,6 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
-  }
-
-  /* Horizontal divider (graph / diff) */
-  .panel-divider {
-    height: 3px;
-    background: var(--color-border);
-    cursor: row-resize;
-    flex-shrink: 0;
-  }
-
-  .panel-divider:hover,
-  .panel-divider.active {
-    background: var(--color-accent);
-  }
-
-  /* Vertical resize handles (sidebar edges) */
-  .resize-handle-v {
-    width: 3px;
-    cursor: col-resize;
-    background: var(--color-border);
-    flex-shrink: 0;
-  }
-
-  .resize-handle-v:hover,
-  .resize-handle-v.active {
-    background: var(--color-accent);
   }
 
   .diff-panel {
@@ -479,7 +504,6 @@
     border-left: none;
     background: var(--color-surface);
     overflow: hidden;
-    flex-shrink: 0;
   }
 
   .version-badge {
@@ -488,7 +512,6 @@
     left: 6px;
     font-size: 12px;
     color: var(--color-text-muted);
-    opacity: 0.4;
     pointer-events: none;
     user-select: none;
     z-index: 1;

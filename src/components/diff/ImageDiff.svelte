@@ -113,10 +113,11 @@
       <span>{$t("diff.noPreview")}</span>
     </div>
   {:else if isModified}
-    <div class="compare-controls">
+    <div class="compare-controls" role="group" aria-label={$t("diff.image.mode")}>
       <button
         class="mode-btn"
         class:active={mode === "side-by-side"}
+        aria-pressed={mode === "side-by-side"}
         onclick={() => (mode = "side-by-side")}
       >
         {$t("diff.image.sideBySide")}
@@ -124,6 +125,7 @@
       <button
         class="mode-btn"
         class:active={mode === "swipe"}
+        aria-pressed={mode === "swipe"}
         onclick={() => (mode = "swipe")}
       >
         {$t("diff.image.swipe")}
@@ -131,6 +133,7 @@
       <button
         class="mode-btn"
         class:active={mode === "fade"}
+        aria-pressed={mode === "fade"}
         onclick={() => (mode = "fade")}
       >
         {$t("diff.image.onionSkin")}
@@ -208,6 +211,8 @@
             max="1"
             step="0.01"
             bind:value={fadeOpacity}
+            aria-label={$t("diff.image.fadeSlider")}
+            aria-valuetext={$t("a11y.percent", { count: Math.round(fadeOpacity * 100) })}
             class="fade-slider"
           />
           <span class="fade-label added">{$t("diff.image.after")}</span>
@@ -296,8 +301,8 @@
 
   .mode-btn.active {
     background: var(--color-surface-elevated);
-    color: var(--color-accent);
-    border-color: var(--color-accent);
+    color: var(--ink-accent);
+    border-color: var(--ink-accent);
   }
 
   .mode-btn:hover:not(.active) {
@@ -371,7 +376,7 @@
 
   /* Swipe mode */
   .swipe-container:focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--ink-accent);
     outline-offset: 1px;
   }
 

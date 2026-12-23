@@ -60,7 +60,7 @@
 
 <div class="review-bar">
   {#if open}
-    {#if blocked}<div class="notice">{$t("prs.pendingReviewElsewhere")}</div>{/if}
+    {#if blocked}<div class="notice" role="status">{$t("prs.pendingReviewElsewhere")}</div>{/if}
     <textarea
       rows="3"
       value={draft.body}
@@ -153,8 +153,7 @@
   }
 
   textarea:focus {
-    outline: none;
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .notice {
@@ -177,13 +176,13 @@
   }
 
   .btn:hover:not(:disabled) {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .btn.primary {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
     background: var(--color-accent);
-    color: var(--color-bg);
+    color: var(--color-on-accent);
   }
 
   .btn:disabled {

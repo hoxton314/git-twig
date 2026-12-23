@@ -93,13 +93,13 @@
 
 <Modal open={isOpen} title={$t("github.newRepoTitle")} onclose={handleClose} width="460px">
   {#if error}
-    <div class="error-banner">{error}</div>
+    <div class="error-banner" role="alert">{error}</div>
   {/if}
 
   {#if createdRepo}
     <!-- Success state -->
     <div class="success-state">
-      <div class="success-msg">
+      <div class="success-msg" role="status">
         {#each segments($t("github.repoCreated", markers("name"))) as seg}{#if seg.param === "name"}<strong>{createdRepo.full_name}</strong>{:else}{seg.text}{/if}{/each}
       </div>
 
@@ -146,10 +146,11 @@
 
       <div class="visibility-row">
         <span class="field-label-text">{$t("github.visibility")}</span>
-        <div class="visibility-toggle">
+        <div class="visibility-toggle" role="group" aria-label={$t("github.visibility")}>
           <button
             class="vis-btn"
             class:active={isPrivate}
+            aria-pressed={isPrivate}
             onclick={() => (isPrivate = true)}
           >
             {$t("github.private")}
@@ -157,6 +158,7 @@
           <button
             class="vis-btn"
             class:active={!isPrivate}
+            aria-pressed={!isPrivate}
             onclick={() => (isPrivate = false)}
           >
             {$t("github.public")}
@@ -227,8 +229,7 @@
   }
 
   .field-input:focus {
-    outline: none;
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .field-input::placeholder {
@@ -297,7 +298,7 @@
   }
 
   .btn-primary:hover {
-    opacity: 0.9;
+    filter: brightness(1.08);
   }
 
   .btn-primary:disabled {
@@ -323,7 +324,7 @@
 
   .success-msg strong {
     font-family: var(--font-mono);
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 
   .success-actions {
@@ -348,7 +349,7 @@
   }
 
   .btn-secondary:hover {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .btn-ghost {

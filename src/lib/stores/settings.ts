@@ -1,11 +1,13 @@
 import { writable, derived, get } from "svelte/store";
 import type { AppSettings } from "../types/git";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { setOverrides } from "../keybindings";
 import { diffViewMode } from "./ui";
 import * as tauri from "../tauri";
 import { activeRepoPath } from "./repos";
 import { CUSTOM_PREFIX, isColor } from "../themes";
 import { languageSetting } from "../i18n";
+import { stepZoom, validZoom } from "../zoom";
 import {
   effectiveSettings,
   sanitizeOverride,
@@ -23,6 +25,7 @@ const defaults: AppSettings = {
   restore_tabs_on_startup: true,
   theme: "dark",
   accent_color: "#7aa2f7",
+  zoom_percent: 100,
   font_size: 13,
   diff_font_size: 13,
   diff_view_mode: "unified",
@@ -252,6 +255,23 @@ export async function flushSettings(): Promise<void> {
   }
 }
 
+/** Zoom this window was last set to; a new webview starts at 100%. */
+let appliedZoom = 100;
+
+function applyZoom(percent: number) {
+  if (percent === appliedZoom) return;
+  appliedZoom = percent;
+  getCurrentWebview()
+    .setZoom(percent / 100)
+    .catch((e) => console.error("Failed to set the zoom:", e));
+}
+
+/** One zoom level up (1) or down (-1), or back to 100% (0). */
+export function changeZoom(dir: 1 | -1 | 0): void {
+  const current = get(globalSettings).zoom_percent;
+  updateGlobalSettings({ zoom_percent: dir === 0 ? 100 : stepZoom(current, dir) });
+}
+
 /** Colour tokens set by the current custom theme (cleared on switch). */
 let appliedThemeTokens: string[] = [];
 
@@ -274,6 +294,7 @@ function applyVisualSettings(s: AppSettings) {
     }
   }
   root.style.setProperty("--color-accent", s.accent_color);
+  applyZoom(validZoom(s.zoom_percent));
   root.style.setProperty("font-size", `${s.font_size}px`);
   root.style.setProperty("--diff-font-size", `${s.diff_font_size}px`);
   applyFontFamily(root, "--font-sans", s.ui_font_family, UI_FONT_FALLBACK);

@@ -2,6 +2,7 @@
   /** Sidebar section listing submodules (hidden when the repo has none). */
   import { Boxes, ChevronDown, ChevronRight, Download, RefreshCw } from "lucide-svelte";
   import ContextMenu, { type MenuItem } from "../shared/ContextMenu.svelte";
+  import { roving } from "../../lib/a11y/roving";
   import { activeRepoPath } from "../../lib/stores/repos";
   import { submodules, openAsTab, updateSubmodules, syncSubmodules } from "../../lib/stores/repotools";
   import { toast, toastError } from "../../lib/stores/toasts";
@@ -118,11 +119,13 @@
     </div>
 
     {#if expanded}
+      <div role="listbox" aria-label={$t("submodules.title")} use:roving={{ items: ".item" }}>
       {#each list as s (s.path)}
         <div
           class="item"
-          role="button"
-          tabindex="0"
+          role="option"
+          tabindex="-1"
+          aria-selected={false}
           title={tooltip(s)}
           onclick={() => activate(s)}
           onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), activate(s))}
@@ -136,6 +139,7 @@
           <span class="status status-{s.status}">{$t(STATUS_LABEL[s.status])}</span>
         </div>
       {/each}
+      </div>
     {/if}
   </div>
 {/if}
@@ -168,6 +172,7 @@
     background: none;
     color: var(--color-text-muted);
     cursor: pointer;
+    min-height: 24px;
     padding: 0;
   }
 
@@ -179,7 +184,6 @@
   }
 
   .count {
-    opacity: 0.6;
     margin-left: 4px;
   }
 
@@ -213,7 +217,7 @@
   }
 
   .icon-btn.attention {
-    color: var(--color-lane-2);
+    color: var(--ink-lane-2);
   }
 
   .item {
@@ -257,12 +261,12 @@
   }
 
   .status-out_of_date {
-    color: var(--color-lane-2);
+    color: var(--ink-lane-2);
     background: color-mix(in srgb, var(--color-lane-2) 15%, transparent);
   }
 
   .status-dirty {
-    color: var(--color-accent-secondary);
+    color: var(--ink-accent-secondary);
     background: color-mix(in srgb, var(--color-accent-secondary) 15%, transparent);
   }
 

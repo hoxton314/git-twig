@@ -23,6 +23,7 @@ export const en = {
   "branches.addRemoteLink": "Add a remote…",
   "branches.tracking": "Tracking {upstream}",
   "branches.noUpstream": "No upstream",
+  "branches.folderLabel": { one: "{name}, {count} branch", other: "{name}, {count} branches" },
   "branches.ahead": { one: "{count} ahead of remote", other: "{count} ahead of remote" },
   "branches.behind": { one: "{count} behind remote", other: "{count} behind remote" },
   "branches.mergeDefault": "Merge {source} into {target}",
@@ -274,6 +275,12 @@ export const pl: Translation<typeof en> = {
   "branches.addRemoteLink": "Dodaj repozytorium zdalne…",
   "branches.tracking": "Śledzi {upstream}",
   "branches.noUpstream": "Brak upstream",
+  "branches.folderLabel": {
+    one: "{name}, {count} gałąź",
+    few: "{name}, {count} gałęzie",
+    many: "{name}, {count} gałęzi",
+    other: "{name}, {count} gałęzi",
+  },
   "branches.ahead": {
     one: "{count} commit przed zdalną",
     few: "{count} commity przed zdalną",

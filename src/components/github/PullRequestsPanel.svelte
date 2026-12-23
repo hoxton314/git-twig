@@ -21,6 +21,7 @@
   import type { HostedRemote, PrFilter, PrSummary } from "../../lib/types/hosting";
   import { relativeTime, reviewLabel } from "./prFormat";
   import { t, tr, type MessageKey } from "../../lib/i18n";
+  import { roving } from "../../lib/a11y/roving";
 
   let remotes = $state<HostedRemote[]>([]);
   let remoteName = $state<string | null>(null);
@@ -219,17 +220,11 @@
     };
   }
 
-  function handleListKeydown(e: KeyboardEvent) {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    const list = filtered;
-    if (!list.length) return;
-    e.preventDefault();
-    const idx = list.findIndex((p) => p.number === selected);
-    const next = e.key === "ArrowDown" ? Math.min(list.length - 1, idx + 1) : Math.max(0, idx - 1);
-    selected = list[next].number;
-    const el = (e.currentTarget as HTMLElement).querySelector<HTMLElement>(`[data-pr="${list[next].number}"]`);
-    el?.focus();
-    el?.scrollIntoView({ block: "nearest" });
+  /** The arrow keys (roving focus) also open the pull request they land on. */
+  function followFocus(e: KeyboardEvent) {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+    const number = Number((document.activeElement as HTMLElement | null)?.dataset.pr);
+    if (number) selected = number;
   }
 
   const FILTERS = $derived<{ id: PrFilter; label: string }[]>([
@@ -250,6 +245,11 @@
     closed: "prs.stateTitleClosed",
     merged: "prs.stateTitleMerged",
   };
+
+  function stateName(pr: PrSummary): string {
+    if (pr.draft) return $t("prs.draft");
+    return STATE_TITLE[pr.state] ? $t(STATE_TITLE[pr.state]) : pr.state;
+  }
 </script>
 
 <Modal open={isOpen && !!repoPath} {title} onclose={close} width="min(1180px, 96vw)">
@@ -264,9 +264,9 @@
       {:else if remote}
         <span class="remote-label" title={remote.web_url}>{remote.project_path}</span>
       {/if}
-      <div class="filters" role="tablist">
+      <div class="filters" role="radiogroup" aria-label={$t("prs.stateFilter")} use:roving={{ items: ".filter", orientation: "horizontal", current: ".active" }}>
         {#each FILTERS as f (f.id)}
-          <button class="filter" class:active={filter === f.id} role="tab" aria-selected={filter === f.id} onclick={() => setFilter(f.id)}>{f.label}</button>
+          <button class="filter" class:active={filter === f.id} role="radio" aria-checked={filter === f.id} onclick={() => setFilter(f.id)}>{f.label}</button>
         {/each}
       </div>
       <label class="search">
@@ -288,16 +288,17 @@
       </div>
     {:else}
       <div class="split">
-        <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-        <div class="list" role="listbox" tabindex="-1" aria-label={title} onkeydown={handleListKeydown}>
+        <div class="list">
           {#if error}
-            <div class="error">{error}</div>
+            <div class="error" role="alert">{error}</div>
           {/if}
           {#if loading && !items.length}
             <div class="empty"><Loader2 size={18} class="spinner" /> {$t("common.loading")}</div>
           {:else if !filtered.length && !error}
             <div class="empty">{query ? $t("prs.noMatches") : $t(EMPTY[filter][isGitLab ? 1 : 0])}</div>
           {/if}
+          {#if filtered.length}
+          <div role="listbox" tabindex="-1" aria-label={title} onkeydown={followFocus} use:roving={{ items: ".row", current: ".selected" }}>
           {#each filtered as pr (pr.number)}
             <button
               class="row"
@@ -308,7 +309,7 @@
               onclick={() => (selected = pr.number)}
               oncontextmenu={(e) => openMenu(e, pr)}
             >
-              <span class="state-icon {pr.draft && pr.state === 'open' ? 'draft' : pr.state}" title={pr.draft ? $t("prs.draft") : STATE_TITLE[pr.state] ? $t(STATE_TITLE[pr.state]) : pr.state}>
+              <span class="state-icon {pr.draft && pr.state === 'open' ? 'draft' : pr.state}" role="img" aria-label={stateName(pr)} title={stateName(pr)}>
                 {#if pr.state === "merged"}<GitMerge size={14} />
                 {:else if pr.state === "closed"}<GitPullRequestClosed size={14} />
                 {:else if pr.draft}<GitPullRequestDraft size={14} />
@@ -342,11 +343,13 @@
                   </span>
                 {/if}
                 {#if pr.comments > 0}
-                  <span class="comments" title={$t("prs.commentCount", { count: pr.comments })}><MessageSquare size={11} /> {pr.comments}</span>
+                  <span class="comments" role="img" aria-label={$t("prs.commentCount", { count: pr.comments })} title={$t("prs.commentCount", { count: pr.comments })}><MessageSquare size={11} /> {pr.comments}</span>
                 {/if}
               </span>
             </button>
           {/each}
+          </div>
+          {/if}
           {#if nextCursor && !query}
             <button class="load-more" onclick={loadMore} disabled={loadingMore}>
               {#if loadingMore}<Loader2 size={13} class="spinner" />{/if}
@@ -442,7 +445,8 @@
   }
 
   .search:focus-within {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
+    box-shadow: inset 0 0 0 1px var(--ink-accent);
   }
 
   .search input {
@@ -451,7 +455,7 @@
     background: transparent;
     color: var(--color-text-primary);
     font-size: 12px;
-    outline: none;
+    outline: none; /* focus: shown by the box around it */
   }
 
   .icon-btn {
@@ -486,7 +490,6 @@
     overflow-y: auto;
     border: 1px solid var(--color-border);
     border-radius: 6px;
-    outline: none;
   }
 
   .detail {
@@ -515,11 +518,11 @@
 
   .row.selected {
     background: var(--color-diff-hunk-bg);
-    box-shadow: inset 2px 0 0 var(--color-accent);
+    box-shadow: inset 2px 0 0 var(--ink-accent);
   }
 
   .row:focus-visible {
-    outline: 1px solid var(--color-accent);
+    outline: 1px solid var(--ink-accent);
     outline-offset: -1px;
   }
 
@@ -530,7 +533,7 @@
 
   .state-icon.open { color: var(--color-diff-add-text); }
   .state-icon.closed { color: var(--color-diff-del-text); }
-  .state-icon.merged { color: var(--color-accent-secondary); }
+  .state-icon.merged { color: var(--ink-accent-secondary); }
   .state-icon.draft { color: var(--color-text-muted); }
 
   .row-main {
@@ -614,7 +617,7 @@
     padding: 8px;
     border: none;
     background: transparent;
-    color: var(--color-accent);
+    color: var(--ink-accent);
     font-size: 12px;
     cursor: pointer;
   }
@@ -656,7 +659,7 @@
   }
 
   .btn:hover {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .error {

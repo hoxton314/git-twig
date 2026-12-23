@@ -6,6 +6,7 @@
 import { AREAS } from "./catalog";
 
 export const en = {
+  ...AREAS.a11y.en,
   ...AREAS.shell.en,
   ...AREAS.app.en,
   ...AREAS.branches.en,

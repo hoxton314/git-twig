@@ -92,8 +92,12 @@
       bind:value={query}
       onkeydown={onKey}
       spellcheck="false"
+      role="combobox"
       aria-label={$t("coauthor.searchLabel")}
+      aria-expanded={matches.length > 0}
       aria-controls="coauthor-list"
+      aria-autocomplete="list"
+      aria-activedescendant={matches.length > 0 ? `coauthor-${active}` : undefined}
     />
     {#if custom}
       <button class="row custom" onclick={() => pick(custom)}>
@@ -115,6 +119,8 @@
           <button
             class="row"
             class:active={i === active}
+            id="coauthor-{i}"
+            tabindex="-1"
             role="option"
             aria-selected={i === active}
             onclick={() => pick(`${a.name} <${a.email}>`)}
@@ -147,11 +153,10 @@
     background: var(--color-bg);
     color: var(--color-text-primary);
     font-size: 12px;
-    outline: none;
   }
 
   .search:focus {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .list {
@@ -179,11 +184,10 @@
   .row.active,
   .row:focus-visible {
     background: var(--color-surface-elevated);
-    outline: none;
   }
 
   .row.custom {
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 
   .name {

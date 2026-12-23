@@ -94,7 +94,7 @@
 <style>
   .dialog { display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
   .desc { margin: 0; color: var(--color-text-muted); }
-  code { font-family: var(--font-mono); color: var(--color-accent); }
+  code { font-family: var(--font-mono); color: var(--ink-accent); }
   .field { display: flex; flex-direction: column; gap: 4px; color: var(--color-text-muted); font-size: 12px; }
   .field input {
     padding: 6px 8px;
@@ -103,9 +103,8 @@
     background: var(--color-bg);
     color: var(--color-text-primary);
     font-size: 13px;
-    outline: none;
   }
-  .field input:focus { border-color: var(--color-accent); }
+  .field input:focus { border-color: var(--ink-accent); }
   .check { display: flex; align-items: center; gap: 6px; color: var(--color-text-primary); font-size: 12px; cursor: pointer; }
   .error { margin: 0; color: var(--color-diff-del-text); font-size: 12px; white-space: pre-wrap; }
   .actions { display: flex; justify-content: flex-end; gap: 8px; }

@@ -36,6 +36,11 @@
       .slice(0, MAX_SUGGESTIONS);
   });
 
+  // The list scrolls; the highlighted row may be outside of it.
+  $effect(() => {
+    document.getElementById(`goto-ref-${active}`)?.scrollIntoView({ block: "nearest" });
+  });
+
   $effect(() => {
     // Keep the highlighted row in range as the list changes.
     if (active >= suggestions.length) active = Math.max(0, suggestions.length - 1);
@@ -77,25 +82,31 @@
     placeholder={$t("graph.gotoPlaceholder")}
     spellcheck="false"
     autocomplete="off"
+    role="combobox"
     aria-label={$t("graph.gotoInput")}
+    aria-expanded={suggestions.length > 0}
     aria-controls="goto-ref-list"
+    aria-autocomplete="list"
+    aria-activedescendant={suggestions.length > 0 ? `goto-ref-${active}` : undefined}
     onkeydown={onKeydown}
     oninput={() => (active = 0)}
   />
   {#if suggestions.length > 0}
     <ul class="list" id="goto-ref-list" role="listbox" aria-label={$t("graph.gotoMatches")}>
       {#each suggestions as ref, i (ref.ref_type + ":" + ref.name)}
-        <li role="option" aria-selected={i === active}>
-          <button
-            class="item"
-            class:active={i === active}
-            tabindex="-1"
-            onmouseenter={() => (active = i)}
-            onclick={() => submit(ref.name)}
-          >
-            <span class="name">{ref.name}</span>
-            <span class="kind kind-{ref.ref_type}">{ref.name === "HEAD" ? $t("graph.kindHead") : $t(KIND_KEYS[ref.ref_type])}</span>
-          </button>
+        <!-- The input handles the keys. -->
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <li
+          id="goto-ref-{i}"
+          class="item"
+          class:active={i === active}
+          role="option"
+          aria-selected={i === active}
+          onmouseenter={() => (active = i)}
+          onclick={() => submit(ref.name)}
+        >
+          <span class="name">{ref.name}</span>
+          <span class="kind kind-{ref.ref_type}">{ref.name === "HEAD" ? $t("graph.kindHead") : $t(KIND_KEYS[ref.ref_type])}</span>
         </li>
       {/each}
     </ul>
@@ -114,11 +125,10 @@
     color: var(--color-text-primary);
     font-size: 12px;
     font-family: inherit;
-    outline: none;
   }
 
   .goto-input:focus {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .list {
@@ -163,11 +173,11 @@
   }
 
   .kind-local {
-    color: var(--color-lane-0);
+    color: var(--ink-lane-0);
   }
 
   .kind-tag {
-    color: var(--color-lane-2);
+    color: var(--ink-lane-2);
   }
 
   .hint {

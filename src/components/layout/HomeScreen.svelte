@@ -117,7 +117,7 @@
   }
 </script>
 
-<div class="home-screen">
+<main class="home-screen" data-panel>
   <div class="hero">
     <h1 class="logo">Twig</h1>
     <p class="tagline">{$t("home.tagline")}</p>
@@ -183,7 +183,7 @@
                 <GitBranch size={16} class="repo-icon" />
               {/if}
               <div class="repo-info">
-                <span class="repo-name">{repo.name}</span>
+                <span class="repo-name">{repo.name}{#if openPaths.has(repo.path)}<span class="sr-only"> ({$t("tabs.open")})</span>{/if}</span>
                 <span class="repo-path">{repo.path}</span>
               </div>
               {#if missing}<span class="repo-badge missing-badge">{$t("home.missing")}</span>{/if}
@@ -233,7 +233,7 @@
                 <GitBranch size={16} class="repo-icon" />
               {/if}
               <div class="repo-info">
-                <span class="repo-name">{repo.name}</span>
+                <span class="repo-name">{repo.name}{#if openPaths.has(repo.path)}<span class="sr-only"> ({$t("tabs.open")})</span>{/if}</span>
                 <span class="repo-path">{repo.path}</span>
               </div>
               {#if missing}
@@ -301,7 +301,7 @@
           <FolderGit2 size={13} />
           {$settings.default_repo_dir}
         </h2>
-        <select class="sort-select" bind:value={sortMode}>
+        <select class="sort-select" aria-label={$t("home.sortLabel")} bind:value={sortMode}>
           <option value="recent">{$t("home.sortRecent")}</option>
           <option value="name">{$t("home.sortName")}</option>
         </select>
@@ -312,7 +312,7 @@
             <button class="repo-card repo-card-open" onclick={() => switchToRepo(repo.path)}>
               <GitBranch size={16} class="repo-icon" />
               <div class="repo-info">
-                <span class="repo-name">{repo.name}</span>
+                <span class="repo-name">{repo.name}<span class="sr-only"> ({$t("tabs.open")})</span></span>
                 <span class="repo-path">{repo.path}</span>
               </div>
               {#if repo.head_name}
@@ -335,7 +335,7 @@
       </div>
     </div>
   {/if}
-</div>
+</main>
 
 {#if groupMenu}
   <ContextMenu x={groupMenu.x} y={groupMenu.y} items={groupMenu.items} onclose={() => (groupMenu = null)} />
@@ -379,10 +379,10 @@
     gap: 8px;
     margin-top: 12px;
     padding: 10px 24px;
-    border: 1px solid var(--color-accent);
+    border: 1px solid var(--ink-accent);
     border-radius: 6px;
     background: transparent;
-    color: var(--color-accent);
+    color: var(--ink-accent);
     font-size: 13px;
     cursor: pointer;
     transition: background 0.15s;
@@ -454,7 +454,6 @@
     color: var(--color-text-muted);
     font-size: 11px;
     cursor: pointer;
-    outline: none;
     transition: border-color 0.15s, color 0.15s;
   }
 
@@ -487,7 +486,7 @@
 
   .repo-card:hover {
     background: var(--color-surface-elevated);
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .repo-card :global(.repo-icon) {
@@ -522,7 +521,7 @@
   .repo-branch {
     font-size: 11px;
     font-family: var(--font-mono);
-    color: var(--color-accent);
+    color: var(--ink-accent);
     flex-shrink: 1;
     min-width: 0;
     max-width: 40%;
@@ -535,7 +534,11 @@
   }
 
   .repo-card-open {
-    opacity: 0.5;
+    background: var(--color-bg);
+  }
+
+  .repo-card-open .repo-name {
+    color: var(--color-text-muted);
   }
 
   .palette-hint {
@@ -576,7 +579,7 @@
   .repo-row.missing .repo-name,
   .repo-row.missing .repo-path {
     text-decoration: line-through;
-    opacity: 0.7;
+    color: var(--color-text-muted);
   }
 
   .repo-card :global(.missing-icon) {

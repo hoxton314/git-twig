@@ -13,9 +13,8 @@ Order within a release is rough priority.
   line staging, conflict resolution, history pagination.
 - [x] Verify hosting integrations against live services: pull requests, CI status, GitLab, Gitea.
 - [x] CI on every push and pull request (type check, build, clippy, tests) via `.github/workflows/ci.yml`.
-- [ ] Settle open decisions: ~~whether whitespace-only changes are hidden by default~~ (shown, like git); register the
-  OAuth app to enable "Sign in with GitHub" (the build reads `TWIG_GITHUB_OAUTH_CLIENT_ID`;
-  the app itself still needs registering).
+- [x] Settle open decisions: whitespace-only changes are shown by default, like git; the OAuth app
+  for "Sign in with GitHub" is registered, and release builds include its client ID.
 
 ## v0.4 — Foundations and everyday gaps
 
@@ -67,7 +66,9 @@ Order within a release is rough priority.
 - Verified on large repositories.
 - Signed builds, or a clear note wherever they are downloaded that macOS and Windows show a prompt.
 - The updater has worked across at least two real releases.
-- A user guide and an accessibility audit.
+- A user guide.
+- An accessibility audit. *Done: keyboard, contrast, screen-reader names and 200% zoom, checked in
+  CI on every change.*
 
 ## Later, if wanted
 

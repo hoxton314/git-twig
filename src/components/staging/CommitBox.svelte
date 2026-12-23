@@ -380,6 +380,7 @@
         class:over={summaryLength > 72}
         title={$t("commit.summaryLength")}
       >
+        <span class="sr-only">{$t("commit.summaryLengthLabel")}</span>
         {summaryLength}
       </span>
     {/if}
@@ -401,7 +402,7 @@
       {/if}
     </button>
     {#if hasUnpushed && !amend}
-      <button class="undo-btn" onclick={handleUndoCommit} title={$t("commit.undoTitle")}>
+      <button class="undo-btn" onclick={handleUndoCommit} title={$t("commit.undoTitle")} aria-label={$t("commit.undoTitle")}>
         <Undo2 size={14} />
       </button>
     {/if}
@@ -447,14 +448,13 @@
 
   .cc-type,
   .cc-scope {
-    height: 22px;
+    height: 24px;
     border: 1px solid var(--color-border);
     border-radius: 4px;
     background: var(--color-bg);
     color: var(--color-text-primary);
     font-size: 11px;
     font-family: var(--font-mono);
-    outline: none;
     box-sizing: border-box;
   }
 
@@ -472,7 +472,7 @@
 
   .cc-type:focus,
   .cc-scope:focus {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .cc-scope:disabled {
@@ -493,8 +493,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     border: none;
     border-radius: 3px;
     background: transparent;
@@ -518,13 +518,12 @@
     font-size: 12px;
     font-family: var(--font-sans);
     resize: vertical;
-    outline: none;
     box-sizing: border-box;
     min-height: 60px;
   }
 
   .commit-input:focus {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .commit-input.amending {
@@ -547,6 +546,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
+    min-height: 24px;
     cursor: pointer;
     user-select: none;
   }
@@ -584,9 +584,13 @@
 
   .hook-close {
     display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
     background: none;
     border: none;
-    padding: 2px;
+    padding: 0;
     color: var(--color-text-muted);
     cursor: pointer;
   }
@@ -614,7 +618,7 @@
   }
 
   .summary-hint.warn {
-    color: var(--color-lane-2);
+    color: var(--ink-lane-2);
   }
 
   .summary-hint.over {
@@ -639,12 +643,12 @@
     font-size: 12px;
     font-weight: 500;
     cursor: pointer;
-    transition: opacity 0.15s;
+    transition: filter 0.15s;
     flex: 1;
   }
 
-  .commit-btn:hover {
-    opacity: 0.9;
+  .commit-btn:hover:not(:disabled) {
+    filter: brightness(1.1);
   }
 
   .commit-btn:disabled {

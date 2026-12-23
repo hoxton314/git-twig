@@ -239,6 +239,7 @@
           onkeydown={onKeydown}
           class="palette-input"
           type="text"
+          aria-label={$t("palette.placeholder")}
           placeholder={$t("palette.placeholder")}
           spellcheck="false"
           autocomplete="off"
@@ -321,7 +322,7 @@
   }
 
   .palette:focus {
-    outline: none;
+    outline: none; /* focus: a container: the focus goes to its input */
   }
 
   .palette-input-row {
@@ -345,7 +346,7 @@
 
   .palette-input:focus,
   .palette-input:focus-visible {
-    outline: none;
+    outline: none; /* focus: the only field of an open dialog, with the caret in it */
   }
 
   .palette-list {
@@ -368,11 +369,11 @@
 
   .palette-item.selected {
     background: var(--color-surface-elevated);
-    box-shadow: inset 2px 0 0 var(--color-accent);
+    box-shadow: inset 2px 0 0 var(--ink-accent);
   }
 
   .palette-item.disabled {
-    opacity: 0.45;
+    color: var(--color-text-muted);
     cursor: default;
   }
 
@@ -392,7 +393,7 @@
 
   .item-label mark {
     background: transparent;
-    color: var(--color-accent);
+    color: var(--ink-accent);
     font-weight: 600;
   }
 

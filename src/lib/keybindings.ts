@@ -22,6 +22,8 @@ interface ActionDef {
   defaultShortcut: string;
   /** Also fire while focus is in an input/textarea (e.g. commit, command palette). */
   allowInInputs?: boolean;
+  /** Also fire while a modal dialog is open (only actions that don't touch what is behind it). */
+  allowInDialogs?: boolean;
   /** Hide from the command palette (e.g. actions that only make sense as a key press). */
   hideInPalette?: boolean;
 }
@@ -47,6 +49,12 @@ const ACTION_DEFS: ActionDef[] = [
 
   // Sidebar & panels
   { id: "toggle_sidebar", labelKey: "actions.toggleSidebar",       categoryKey: "actions.category.panels",     defaultShortcut: "Ctrl+B" },
+  // Between the tabs, branches, commits, diff and changes (also out of a text field).
+  { id: "next_panel",     labelKey: "actions.nextPanel",           categoryKey: "actions.category.panels",     defaultShortcut: "F6", allowInInputs: true, hideInPalette: true },
+  { id: "prev_panel",     labelKey: "actions.prevPanel",           categoryKey: "actions.category.panels",     defaultShortcut: "Shift+F6", allowInInputs: true, hideInPalette: true },
+  { id: "zoom_in",        labelKey: "actions.zoomIn",              categoryKey: "actions.category.application", defaultShortcut: "Ctrl+=", allowInInputs: true, allowInDialogs: true },
+  { id: "zoom_out",       labelKey: "actions.zoomOut",             categoryKey: "actions.category.application", defaultShortcut: "Ctrl+-", allowInInputs: true, allowInDialogs: true },
+  { id: "zoom_reset",     labelKey: "actions.zoomReset",           categoryKey: "actions.category.application", defaultShortcut: "Ctrl+0", allowInInputs: true, allowInDialogs: true },
 
   // Git operations
   { id: "commit",         labelKey: "actions.commit",               categoryKey: "actions.category.git",        defaultShortcut: "Ctrl+Enter" },
@@ -204,8 +212,11 @@ function matchesEvent(parsed: ParsedShortcut, e: KeyboardEvent): boolean {
   const ctrl = IS_MAC ? e.ctrlKey || e.metaKey : e.ctrlKey;
   if (!IS_MAC && e.metaKey) return false;
   if (parsed.ctrl !== ctrl) return false;
-  if (parsed.shift !== e.shiftKey) return false;
   if (parsed.alt !== e.altKey) return false;
+  // "Ctrl+=" is also Ctrl and "+", wherever the layout has the plus (with
+  // Shift, on its own key, on the number pad).
+  if (parsed.key === "=" && !parsed.shift && e.key === "+") return true;
+  if (parsed.shift !== e.shiftKey) return false;
 
   // Normalize key names
   let eventKey = e.key.toLowerCase();
@@ -281,40 +292,30 @@ function rebuildParsedBindings() {
 }
 
 /** Actions that a held-down shortcut may repeat; the rest run once per press. */
-const REPEATABLE = new Set(["next_tab", "prev_tab", "move_tab_left", "move_tab_right", "diff_next_hunk", "diff_prev_hunk"]);
+const REPEATABLE = new Set(["next_tab", "prev_tab", "move_tab_left", "move_tab_right", "diff_next_hunk", "diff_prev_hunk", "next_panel", "prev_panel", "zoom_in", "zoom_out"]);
 
 function handleKeydown(e: KeyboardEvent) {
   // Ignore IME composition and events another handler already consumed.
   if (e.isComposing || e.defaultPrevented) return;
   // While a modal dialog is open, global shortcuts must not act behind it.
-  if (document.querySelector('[aria-modal="true"]')) return;
-
-  // Don't intercept when focused on an input/textarea/select/contenteditable
+  const inDialog = document.querySelector('[aria-modal="true"]') !== null;
+  // Typing in an input/textarea/select/contenteditable is not a shortcut,
+  // except for commit (Ctrl+Enter in the message box) and actions flagged
+  // `allowInInputs` (e.g. the command palette).
   const target = e.target as HTMLElement | null;
   const tag = target?.tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) {
-    // Exceptions: commit (Ctrl+Enter in the message box) and actions flagged
-    // `allowInInputs` (e.g. the command palette) still fire.
-    for (const action of ACTIONS) {
-      if (action.id !== "commit" && !action.allowInInputs) continue;
-      const binding = parsedBindings.get(action.id);
-      const handler = handlers.get(action.id);
-      if (binding && handler && matchesEvent(binding, e)) {
-        e.preventDefault();
-        if (!e.repeat) handler();
-        return;
-      }
-    }
-    return;
-  }
+  const inInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || !!target?.isContentEditable;
 
   // First bound action that currently has a handler wins: a conflicting
   // binding whose component isn't mounted must not swallow the key.
-  for (const [actionId, parsed] of parsedBindings) {
-    const handler = handlers.get(actionId);
-    if (handler && matchesEvent(parsed, e)) {
+  for (const action of ACTIONS) {
+    if (inDialog && !action.allowInDialogs) continue;
+    if (inInput && action.id !== "commit" && !action.allowInInputs) continue;
+    const parsed = parsedBindings.get(action.id);
+    const handler = handlers.get(action.id);
+    if (parsed && handler && matchesEvent(parsed, e)) {
       e.preventDefault();
-      if (!e.repeat || REPEATABLE.has(actionId)) handler();
+      if (!e.repeat || REPEATABLE.has(action.id)) handler();
       return;
     }
   }

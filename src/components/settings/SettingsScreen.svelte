@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { ArrowLeft } from "lucide-svelte";
   import GeneralSettings from "./GeneralSettings.svelte";
   import AppearanceSettings from "./AppearanceSettings.svelte";
@@ -25,11 +26,14 @@
   ];
 
   let activeSection = $state<Section>("general");
+  let navEl = $state<HTMLElement>();
 
+  // The screen replaces the one the focus was in.
+  onMount(() => navEl?.querySelector<HTMLElement>("[aria-current]")?.focus({ preventScroll: true }));
 </script>
 
 <div class="settings-screen">
-  <nav class="settings-nav" aria-label={$t("settings.sectionsLabel")}>
+  <nav class="settings-nav" aria-label={$t("settings.sectionsLabel")} data-panel bind:this={navEl}>
     <button class="back-btn" onclick={closeSettings}>
       <ArrowLeft size={16} />
       <span>{$t("settings.back")}</span>
@@ -51,7 +55,7 @@
     </div>
   </nav>
 
-  <div class="settings-content">
+  <main class="settings-content" data-panel>
     {#if activeSection === "general"}
       <GeneralSettings />
     {:else if activeSection === "repo"}
@@ -69,7 +73,7 @@
     {:else if activeSection === "about"}
       <AboutSettings />
     {/if}
-  </div>
+  </main>
 </div>
 
 <style>
@@ -142,8 +146,8 @@
 
   .nav-item.active {
     background: var(--color-surface-elevated);
-    color: var(--color-accent);
-    box-shadow: inset 2px 0 0 var(--color-accent);
+    color: var(--ink-accent);
+    box-shadow: inset 2px 0 0 var(--ink-accent);
   }
 
   .settings-content {

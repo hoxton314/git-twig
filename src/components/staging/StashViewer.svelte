@@ -10,6 +10,7 @@
   import type { StashDetail, StashDiff } from "../../lib/types/git";
   import { Loader2, ArchiveRestore, Copy, GitBranchPlus, Pencil, Trash2 } from "lucide-svelte";
   import { t } from "../../lib/i18n";
+  import { roving } from "../../lib/a11y/roving";
 
   interface Props {
     stash: StashDetail | null;
@@ -53,7 +54,12 @@
   {#if stash}
     <div class="viewer">
       <div class="bar">
-        <div class="tabs" role="tablist">
+        <div
+          class="tabs"
+          role="tablist"
+          aria-label={$t("stash.changes")}
+          use:roving={{ items: "[role=tab]", orientation: "horizontal", current: "[aria-selected=true]" }}
+        >
           <button role="tab" class="tab" class:active={tab === "tracked"} aria-selected={tab === "tracked"} onclick={() => (tab = "tracked")}>
             {$t("stash.changes")} <span class="n">{diff?.tracked.length ?? "…"}</span>
           </button>
@@ -74,10 +80,10 @@
           <button class="btn" disabled={busy} onclick={() => onaction("branch", stash)} title={$t("stash.branchFromThis")}>
             <GitBranchPlus size={13} /> {$t("stash.branchButton")}
           </button>
-          <button class="btn" disabled={busy} onclick={() => onaction("rename", stash)} title={$t("common.rename")}>
+          <button class="btn" disabled={busy} onclick={() => onaction("rename", stash)} title={$t("common.rename")} aria-label={$t("common.rename")}>
             <Pencil size={13} />
           </button>
-          <button class="btn danger" disabled={busy} onclick={() => onaction("drop", stash)} title={$t("stash.drop")}>
+          <button class="btn danger" disabled={busy} onclick={() => onaction("drop", stash)} title={$t("stash.drop")} aria-label={$t("stash.drop")}>
             <Trash2 size={13} />
           </button>
         </div>
@@ -128,11 +134,11 @@
 
   .tab.active {
     color: var(--color-text-primary);
-    border-bottom-color: var(--color-accent);
+    border-bottom-color: var(--ink-accent);
   }
 
   .n {
-    opacity: 0.6;
+    color: var(--color-text-muted);
     margin-left: 4px;
   }
 
@@ -167,7 +173,7 @@
   }
 
   .btn:hover:not(:disabled) {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .btn.danger:hover:not(:disabled) {

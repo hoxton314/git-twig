@@ -4,7 +4,7 @@
    * file. Multiple mode: checkboxes plus a confirm button.
    */
   import Modal from "../shared/Modal.svelte";
-  import { Search, Loader2, FileText } from "lucide-svelte";
+  import { Search, Loader2, FileText, Check } from "lucide-svelte";
   import { t } from "../../lib/i18n";
 
   interface Props {
@@ -130,17 +130,22 @@
       <Search size={13} />
       <input
         type="text"
+        role="combobox"
+        aria-expanded={shown.length > 0}
+        aria-controls="file-picker-list"
+        aria-autocomplete="list"
+        aria-activedescendant={shown.length > 0 ? `file-picker-${cursor}` : undefined}
         placeholder={$t("history.picker.filterPlaceholder")}
         aria-label={$t("history.picker.filter")}
         bind:value={query}
         onkeydown={onKeydown}
       />
       {#if items}
-        <span class="count">{matches.length.toLocaleString()}</span>
+        <span class="count" role="status" aria-label={$t("history.picker.count", { count: matches.length })}>{matches.length.toLocaleString()}</span>
       {/if}
     </div>
 
-    <div class="list" bind:this={listEl} role="listbox" aria-multiselectable={multiple}>
+    <div class="list" bind:this={listEl}>
       {#if error}
         <div class="empty error">{error}</div>
       {:else if !items}
@@ -148,11 +153,13 @@
       {:else if shown.length === 0}
         <div class="empty">{items.length === 0 ? $t("history.picker.noFiles") : $t("history.picker.noMatches")}</div>
       {:else}
+        <div id="file-picker-list" role="listbox" aria-label={title} aria-multiselectable={multiple}>
         {#each shown as item, i (item)}
           {@const [dir, name] = splitPath(item)}
           <div
             class="item"
             class:cursor={i === cursor}
+            id="file-picker-{i}"
             data-idx={i}
             role="option"
             aria-selected={multiple ? selected.has(item) : i === cursor}
@@ -163,7 +170,9 @@
             title={item}
           >
             {#if multiple}
-              <input type="checkbox" tabindex="-1" checked={selected.has(item)} onclick={(e) => e.stopPropagation()} onchange={() => toggle(item)} />
+              <span class="box" class:checked={selected.has(item)} aria-hidden="true">
+                {#if selected.has(item)}<Check size={11} strokeWidth={3} />{/if}
+              </span>
             {:else}
               <FileText size={13} />
             {/if}
@@ -174,6 +183,7 @@
             {/if}
           </div>
         {/each}
+        </div>
         {#if matches.length > shown.length}
           <div class="more">{$t("history.picker.more", { n: (matches.length - shown.length).toLocaleString() })}</div>
         {/if}
@@ -212,7 +222,8 @@
   }
 
   .search:focus-within {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
+    box-shadow: inset 0 0 0 1px var(--ink-accent);
   }
 
   .search input {
@@ -223,7 +234,7 @@
     background: transparent;
     color: var(--color-text-primary);
     font-size: 13px;
-    outline: none;
+    outline: none; /* focus: shown by the box around it */
   }
 
   .count {
@@ -251,6 +262,24 @@
 
   .item.cursor {
     background: var(--color-surface-elevated);
+    box-shadow: inset 2px 0 0 var(--ink-accent);
+  }
+
+  .box {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    border: 1px solid var(--color-text-muted);
+    border-radius: 3px;
+  }
+
+  .box.checked {
+    border-color: var(--ink-accent);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
   }
 
   .name {
@@ -329,7 +358,7 @@
 
   .btn.primary {
     background: var(--color-accent);
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
     color: var(--color-on-accent);
   }
 </style>
