@@ -126,6 +126,7 @@ await scenario("Review", {
       await app.fill('.conversation > .comment-box textarea', "Looking at it");
       await app.click(".conversation > .comment-box .btn.primary");
       await app.sees(".conversation .entry", "Looking at it");
+      await app.accessible("pull request conversation");
     });
 
     await step("a thread leads to its line, takes a reply and gets resolved", async () => {
@@ -149,6 +150,7 @@ await scenario("Review", {
       // A text that wasn't sent survives leaving the panel.
       await lineButton(1);
       await app.fill(".file .comment-box textarea", "half a thought");
+      await app.accessible("pull request files with a draft");
       const widths = await app.js("return Array.from(document.querySelectorAll('.unified-table .lineno'), (e) => e.offsetWidth);");
       assert(widths.length > 0 && Math.max(...widths) < 70, `the comment box widened the line number columns: ${widths}`);
       await app.key("Escape"); // Leaves the text box…

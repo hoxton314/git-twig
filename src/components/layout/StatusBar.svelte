@@ -110,12 +110,12 @@
         <span
           class="item"
           title={$t("status.aheadBehindTitle", { ahead: summary.ahead, behind: summary.behind, upstream: summary.upstream })}
-          aria-label={$t("status.aheadBehindLabel", { ahead: summary.ahead, behind: summary.behind, upstream: summary.upstream })}
         >
           <Cloud size={13} aria-hidden="true" />
-          <span class="mono muted">{summary.upstream}</span>
-          <span class="count" class:active={summary.ahead > 0}><ArrowUp size={11} aria-hidden="true" />{summary.ahead}</span>
-          <span class="count" class:active={summary.behind > 0}><ArrowDown size={11} aria-hidden="true" />{summary.behind}</span>
+          <span class="sr-only">{$t("status.aheadBehindLabel", { ahead: summary.ahead, behind: summary.behind, upstream: summary.upstream })}</span>
+          <span class="mono muted" aria-hidden="true">{summary.upstream}</span>
+          <span class="count" class:active={summary.ahead > 0} aria-hidden="true"><ArrowUp size={11} />{summary.ahead}</span>
+          <span class="count" class:active={summary.behind > 0} aria-hidden="true"><ArrowDown size={11} />{summary.behind}</span>
         </span>
       {:else}
         <span class="item muted" title={$t("status.noUpstreamTitle")}>{$t("status.noUpstream")}</span>
@@ -132,10 +132,12 @@
 
   <span class="spacer"></span>
 
-  <span class="item" aria-live="polite">
+  <!-- Announced when it starts; the seconds would be read out one by one. -->
+  <span class="sr-only" role="status">{foregroundOp?.label ?? ""}</span>
+  <span class="item">
     {#if foregroundOp}
       <Loader2 size={13} class="spin" aria-hidden="true" />
-      <span>{foregroundOp.label}{elapsed(foregroundOp.startedAt, now)}</span>
+      <span><span aria-hidden="true">{foregroundOp.label}</span>{elapsed(foregroundOp.startedAt, now)}</span>
       {#if repoOps.length > 1}<span class="muted">+{repoOps.length - 1}</span>{/if}
     {/if}
   </span>
@@ -162,7 +164,7 @@
   {/if}
 
   {#if version}
-    <span class="item muted version">v{version}</span>
+    <span class="item muted">v{version}</span>
   {/if}
 </footer>
 
@@ -217,18 +219,18 @@
   }
 
   .count.active {
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 
   .count.active :global(svg) {
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 
   .state-badge {
     padding: 1px 6px;
     border-radius: 3px;
     background: var(--color-diff-hunk-bg);
-    color: var(--color-lane-2);
+    color: var(--ink-lane-2);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.3px;
@@ -236,7 +238,7 @@
   }
 
   .state-badge :global(svg) {
-    color: var(--color-lane-2);
+    color: var(--ink-lane-2);
   }
 
   .item.error,
@@ -246,10 +248,6 @@
 
   .spacer {
     flex: 1;
-  }
-
-  .version {
-    opacity: 0.7;
   }
 
   .status-bar :global(.spin) {

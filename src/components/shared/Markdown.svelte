@@ -126,7 +126,7 @@
   }
 
   .markdown :global(a.md-link) {
-    color: var(--color-accent);
+    color: var(--ink-accent);
     text-decoration: underline;
     text-underline-offset: 2px;
     cursor: pointer;

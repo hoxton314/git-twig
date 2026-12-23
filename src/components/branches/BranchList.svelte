@@ -34,6 +34,7 @@
   import type { BranchInfo, CommandResult } from "../../lib/types/git";
   import Modal from "../shared/Modal.svelte";
   import ContextMenu, { type MenuItem } from "../shared/ContextMenu.svelte";
+  import { roving } from "../../lib/a11y/roving";
   import BranchNameDialog from "./BranchNameDialog.svelte";
   import SetUpstreamDialog from "./SetUpstreamDialog.svelte";
   import CompareDialog from "./CompareDialog.svelte";
@@ -205,6 +206,24 @@
   }
 
   /** Tooltip with tracking info for a branch row. */
+  /** What a screen reader says for a row (the buttons in it have their own names). */
+  function branchLabel(b: BranchInfo): string {
+    return [
+      b.name,
+      b.ahead > 0 && $t("branches.ahead", { count: b.ahead }),
+      b.behind > 0 && $t("branches.behind", { count: b.behind }),
+    ]
+      .filter(Boolean)
+      .join(", ");
+  }
+
+  /** Arrow keys in the two branch trees. */
+  const treeKeys = {
+    items: "[data-row]",
+    current: ".active",
+    onexpand: (row: HTMLElement) => row.dataset.key !== undefined && toggle(row.dataset.key),
+  };
+
   function branchTitle(b: BranchInfo): string {
     const tracking = b.upstream
       ? `\n${$t("branches.tracking", { upstream: b.upstream })}`
@@ -695,9 +714,13 @@
     onclick={() => handleCheckout(branch)}
     oncontextmenu={(e) => branchMenu(e, branch)}
     onkeydown={(e) => handleRowKeydown(e, branch)}
-    role="button"
-    tabindex="0"
-    aria-haspopup="menu"
+    role="treeitem"
+    tabindex="-1"
+    aria-level={depth + 1}
+    aria-selected={branch.is_head}
+    aria-current={branch.is_head || undefined}
+    aria-label={branchLabel(branch)}
+    data-row
     title={branchTitle(branch)}
   >
     {#if branch.is_head}
@@ -770,7 +793,13 @@
         class="folder-row"
         style="padding-left: {rowPad(depth) - 4}px"
         onclick={() => toggle(node.key)}
+        role="treeitem"
+        aria-level={depth + 1}
+        aria-selected={false}
         aria-expanded={open}
+        aria-label={$t("branches.folderLabel", { name: node.label, count: node.count })}
+        data-row
+        data-key={node.key}
         title={node.key.slice(node.key.indexOf(":") + 1)}
       >
         {#if open}
@@ -856,7 +885,9 @@
     {#if localBranches.length === 0}
       <div class="empty">{filterLc ? $t("branches.noMatching") : $t("branches.noBranches")}</div>
     {:else}
-      {@render tree(localTree, 0)}
+      <div role="tree" aria-label={$t("branches.local")} use:roving={treeKeys}>
+        {@render tree(localTree, 0)}
+      </div>
     {/if}
   {/if}
 
@@ -873,6 +904,8 @@
   </button>
 
   {#if !isCollapsed(REMOTE_KEY)}
+    {#if remoteGroups.length > 0}
+    <div role="tree" aria-label={$t("branches.remote")} use:roving={treeKeys}>
     {#each remoteGroups as group (group.key)}
       {@const open = !isCollapsed(group.key)}
       <button
@@ -880,8 +913,13 @@
         style="padding-left: {rowPad(0) - 4}px"
         onclick={() => toggle(group.key)}
         oncontextmenu={(e) => openMenu(e, remoteGroupMenu(group.name))}
+        role="treeitem"
+        aria-level={1}
+        aria-selected={false}
         aria-expanded={open}
-        aria-haspopup="menu"
+        aria-label={$t("branches.folderLabel", { name: group.name || $t("branches.unknownRemote"), count: group.count })}
+        data-row
+        data-key={group.key}
         title={$remotes.find((r) => r.name === group.name)?.fetch_url ?? group.name}
       >
         {#if open}
@@ -900,6 +938,8 @@
           {@render tree(group.tree, 1)}
         {/if}
       {/if}
+    {/each}
+    </div>
     {:else}
       <div class="empty">
         {#if filterLc}
@@ -909,7 +949,7 @@
           <button class="link" onclick={() => remotesDialogOpen.set(true)}>{$t("branches.addRemoteLink")}</button>
         {/if}
       </div>
-    {/each}
+    {/if}
   {/if}
 </div>
 
@@ -1037,12 +1077,11 @@
     background: var(--color-bg);
     color: var(--color-text-primary);
     font-size: 12px;
-    outline: none;
     box-sizing: border-box;
   }
 
   .create-input input:focus {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .filter-input {
@@ -1058,7 +1097,8 @@
   }
 
   .filter-input:focus-within {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
+    box-shadow: inset 0 0 0 1px var(--ink-accent);
   }
 
   .filter-input input {
@@ -1069,7 +1109,7 @@
     background: transparent;
     color: var(--color-text-primary);
     font-size: 12px;
-    outline: none;
+    outline: none; /* focus: shown by the box around it */
   }
 
   .detached {
@@ -1077,7 +1117,7 @@
     align-items: center;
     gap: 6px;
     padding: 4px 12px 4px 32px;
-    color: var(--color-lane-2);
+    color: var(--ink-lane-2);
     font-style: italic;
   }
 
@@ -1128,7 +1168,6 @@
 
   .count {
     margin-left: auto;
-    opacity: 0.5;
   }
 
   .empty {
@@ -1141,7 +1180,7 @@
     padding: 0;
     border: none;
     background: none;
-    color: var(--color-accent);
+    color: var(--ink-accent);
     font: inherit;
     font-style: normal;
     cursor: pointer;
@@ -1155,8 +1194,8 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 5px 12px 5px 24px;
-    /* Fits the 20px merge/delete buttons that appear on hover, so showing
+    padding: 3px 12px 3px 24px;
+    /* Fits the 24px merge/delete buttons that appear on hover, so showing
        them doesn't grow the row and shift the list under the cursor. */
     min-height: 30px;
     color: var(--color-text-primary);
@@ -1173,7 +1212,7 @@
   }
 
   .branch-item.active {
-    color: var(--color-accent);
+    color: var(--ink-accent);
     font-weight: 500;
   }
 
@@ -1183,7 +1222,7 @@
 
   .branch-item.drag-over {
     background: color-mix(in srgb, var(--color-accent) 15%, transparent);
-    outline: 1px dashed var(--color-accent);
+    outline: 1px dashed var(--ink-accent);
     outline-offset: -1px;
   }
 
@@ -1192,7 +1231,7 @@
   }
 
   .branch-item :global(.head-icon) {
-    color: var(--color-accent);
+    color: var(--ink-accent);
     flex-shrink: 0;
   }
 
@@ -1232,12 +1271,12 @@
   }
 
   .ab-ahead {
-    color: var(--color-lane-2);
+    color: var(--ink-lane-2);
     background: color-mix(in srgb, var(--color-lane-2) 15%, transparent);
   }
 
   .ab-behind {
-    color: var(--color-accent);
+    color: var(--ink-accent);
     background: color-mix(in srgb, var(--color-accent) 15%, transparent);
   }
 
@@ -1246,8 +1285,8 @@
     display: none;
     align-items: center;
     justify-content: center;
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
     border: none;
     border-radius: 3px;
     background: transparent;
@@ -1271,7 +1310,7 @@
 
   .merge-btn:hover {
     background: color-mix(in srgb, var(--color-accent) 20%, transparent);
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 
   /* ── Merge dialog ─────────────────────────────────────────────────── */
@@ -1290,11 +1329,11 @@
   }
 
   .merge-desc strong {
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 
   .merge-warning {
-    color: var(--color-lane-2);
+    color: var(--ink-lane-2);
     font-size: 12px;
     margin: 0;
     line-height: 1.5;

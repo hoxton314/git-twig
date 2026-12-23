@@ -219,7 +219,7 @@
             </button>
           {/if}
           {#if deviceError}
-            <div class="device-error">{deviceError}</div>
+            <div class="device-error" role="alert">{deviceError}</div>
           {/if}
         </div>
       </div>
@@ -258,7 +258,7 @@
       <div class="setting-label">
         <span class="label-text">{$t("hosting.connectionStatus")}</span>
       </div>
-      <div class="setting-control">
+      <div class="setting-control" role="status">
         {#if status === "loading"}
           <div class="status-badge loading">
             <Loader2 size={14} class="spinner" />
@@ -418,7 +418,7 @@
   }
 
   .link {
-    color: var(--color-accent);
+    color: var(--ink-accent);
     cursor: pointer;
     text-decoration: underline;
     text-decoration-style: dotted;
@@ -455,8 +455,7 @@
   }
 
   .token-input:focus {
-    outline: none;
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .btn-secondary {
@@ -471,7 +470,7 @@
   }
 
   .btn-secondary:hover:not(:disabled) {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .btn-secondary:disabled {
@@ -549,8 +548,7 @@
   }
 
   .text-input:focus {
-    outline: none;
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .btn-primary {
@@ -696,7 +694,7 @@
   }
 
   .toggle input:focus-visible + .toggle-slider {
-    outline: 1px solid var(--color-accent);
+    outline: 1px solid var(--ink-accent);
     outline-offset: 2px;
   }
 </style>

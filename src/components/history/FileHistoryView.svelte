@@ -7,6 +7,7 @@
   import { t, tr } from "../../lib/i18n";
   import DiffFileList from "./DiffFileList.svelte";
   import ContextMenu, { type MenuItem } from "../shared/ContextMenu.svelte";
+  import StatusBadge from "../shared/StatusBadge.svelte";
   import { relativeTime, fullDate, copyText } from "./format";
   import { Loader2, GitCommitHorizontal, ScanLine, History } from "lucide-svelte";
 
@@ -141,38 +142,10 @@
   }
 
   const selected = $derived(selectedIdx >= 0 ? entries[selectedIdx] : null);
-
-  function statusLetter(s: string) {
-    return s.charAt(0).toUpperCase();
-  }
-
-  function statusName(s: FileHistoryEntry["status"]): string {
-    switch (s) {
-      case "added":
-        return $t("history.status.added");
-      case "deleted":
-        return $t("history.status.deleted");
-      case "renamed":
-        return $t("history.status.renamed");
-      case "modified":
-        return $t("history.status.modified");
-      default:
-        return s;
-    }
-  }
 </script>
 
 <div class="history">
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-  <div
-    class="list"
-    bind:this={listEl}
-    onscroll={onListScroll}
-    onkeydown={onKeydown}
-    tabindex="0"
-    role="listbox"
-    aria-label={$t("history.listLabel", { path })}
-  >
+  <div class="list" bind:this={listEl} onscroll={onListScroll}>
     {#if error}
       <div class="empty error">{error}</div>
     {:else if entries.length === 0 && loading}
@@ -181,10 +154,20 @@
       <div class="empty">{$t("history.noCommits")}</div>
     {/if}
 
+    {#if entries.length > 0}
+    <div
+      class="entries"
+      role="listbox"
+      tabindex="0"
+      onkeydown={onKeydown}
+      aria-label={$t("history.listLabel", { path })}
+      aria-activedescendant={selectedIdx >= 0 ? `file-history-${selectedIdx}` : undefined}
+    >
     {#each entries as e, i (e.commit.oid)}
       <div
         class="entry"
         class:selected={i === selectedIdx}
+        id="file-history-{i}"
         data-idx={i}
         role="option"
         aria-selected={i === selectedIdx}
@@ -195,7 +178,7 @@
         ondblclick={() => showInGraph(e.commit.oid)}
       >
         <div class="row1">
-          <span class="badge badge-{e.status}" title={statusName(e.status)}>{statusLetter(e.status)}</span>
+          <StatusBadge status={e.status} small />
           <span class="summary" title={e.commit.summary}>{e.commit.summary || $t("history.noMessage")}</span>
         </div>
         <div class="row2">
@@ -208,6 +191,8 @@
         {/if}
       </div>
     {/each}
+    </div>
+    {/if}
 
     {#if entries.length > 0 && (hasMore || loading)}
       <div class="more">
@@ -244,7 +229,8 @@
       {#if selected.commit.body.trim()}
         <pre class="commit-body">{selected.commit.body.trim()}</pre>
       {/if}
-      <div class="diff-scroll">
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="diff-scroll" role="region" aria-label={$t("a11y.diff")} tabindex="0">
         {#if diffLoading}
           <div class="empty"><Loader2 size={14} class="spinner" /> {$t("history.loadingDiff")}</div>
         {:else if diffError}
@@ -275,11 +261,10 @@
     flex-shrink: 0;
     overflow-y: auto;
     border-right: 1px solid var(--color-border);
-    outline: none;
   }
 
-  .list:focus-visible {
-    box-shadow: inset 0 0 0 1px var(--color-accent);
+  .entries:focus-visible {
+    outline-offset: -2px;
   }
 
   .entry {
@@ -296,7 +281,8 @@
   }
 
   .entry.selected {
-    background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    box-shadow: inset 3px 0 0 var(--ink-accent);
   }
 
   .row1,
@@ -334,7 +320,7 @@
 
   .oid {
     font-family: var(--font-mono);
-    color: var(--color-accent);
+    color: var(--ink-accent);
     flex-shrink: 0;
   }
 
@@ -344,40 +330,11 @@
 
   .renamed {
     font-size: 11px;
-    color: var(--color-accent-secondary);
+    color: var(--ink-accent-secondary);
     font-family: var(--font-mono);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 16px;
-    height: 16px;
-    border-radius: 3px;
-    font-size: 9px;
-    font-weight: 700;
-    flex-shrink: 0;
-    background: color-mix(in srgb, var(--color-lane-2) 20%, transparent);
-    color: var(--color-lane-2);
-  }
-
-  .badge-added {
-    background: var(--color-diff-add-bg);
-    color: var(--color-diff-add-text);
-  }
-
-  .badge-deleted {
-    background: var(--color-diff-del-bg);
-    color: var(--color-diff-del-text);
-  }
-
-  .badge-renamed {
-    background: color-mix(in srgb, var(--color-accent) 20%, transparent);
-    color: var(--color-accent);
   }
 
   .detail {
@@ -451,7 +408,7 @@
   }
 
   .btn:hover:not(:disabled) {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .btn:disabled {
@@ -488,7 +445,7 @@
   .link-btn {
     border: none;
     background: none;
-    color: var(--color-accent);
+    color: var(--ink-accent);
     cursor: pointer;
     font-size: 12px;
     padding: 0;

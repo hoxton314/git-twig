@@ -48,7 +48,7 @@ A lightweight Git GUI desktop app built with Tauri v2 (Rust backend + Svelte 5 f
 | `src/lib/windows.ts` | Multiple windows: per-window sessions (backend `commands/session.rs`, keyed by window label), new/restore/close handling; repos are refcounted per window in `state.rs`; settings/history/overrides synced across windows via `api/sync.ts` |
 | `src/lib/themes.ts` | Custom colour themes: token list (test-synced with app.css), validation, contrast, import/export; editor `settings/CustomThemes.svelte`; applied in `stores/settings.ts` |
 | `src/lib/i18n/` | Translations. `catalog/<area>.ts` each export `en` (source, keys `area.name`, `{param}` placeholders, plurals as `Intl.PluralRules` category objects) and `pl` with the same keys/placeholders (tested); merged in `en.ts`/`pl.ts`. Components use `$t("key", params)`, plain TS `tr()`, `splitMessage()` to wrap a placeholder in markup. Locale follows the `language` setting ("system" → navigator languages). `hardcoded.test.ts` fails CI on user-visible text in components that bypasses the catalog (`i18n-ignore` on a line only for non-language text) |
-| `packaging/flatpak/` | Flatpak manifest (GNOME 48 runtime; repackages the release .deb + git from source), AppStream metainfo, build/Flathub notes; built in CI by `packaging.yml` |
+| `packaging/flatpak/` | Flatpak manifest (GNOME 51 runtime; repackages the release .deb + git from source), AppStream metainfo, build/Flathub notes; built in CI by `packaging.yml` |
 | `site/` | Landing page for GitHub Pages (static HTML, no external requests). `pages.yml` publishes it with `docs/screenshots/` on push to `main`; describe released features only. `site/social-preview.png` is rendered from `docs/social-preview.html` |
 | `src/lib/stores/graph.ts` | Central Svelte store for graph, branches, diffs, staging; graph pagination (`loadMoreCommits`, `ensureGraphLoaded`) |
 | `src/lib/stores/graphSearch.ts` | Commit search state (highlight/filter modes, matches with graph row indices) |
@@ -121,6 +121,8 @@ Long-running commands report progress with `app.emit("<event>", payload)` (`taur
 - **Undo of HEAD moves**: pass `CommitOpResult.new_head` back as `expected`; the backend refuses when HEAD or the branch has moved since.
 - **Settings view**: open/leave it with `openSettings()`/`closeSettings()` (`stores/repos.ts`); there is no active repo while it is shown, "This repository" uses `settingsRepoPath`.
 - **Child processes**: build every `git`/`gpg`/`ssh-keygen`/… command with `crate::process::command` (tokio) or `std_command` (std), never `Command::new` -- on Windows they set `CREATE_NO_WINDOW` so no console window flashes per call (#103). `process::tests::no_raw_command_spawns` fails CI otherwise; only `commands/launch.rs` (user's terminal/editor) is exempt. In an AppImage they also restore the host's `PATH`/`LD_LIBRARY_PATH`/… (`process::unbundled_env`), otherwise system git and hooks load the bundled libraries.
+- **Keyboard and focus** (`src/lib/a11y/`): `use:roving={{ items }}` makes a list, tree, tab strip or radio group one Tab stop with arrow keys; it owns `tabindex`, so items get at most a constant `tabindex="-1"` in the markup. Rows that contain buttons are `role="tree"`/`treeitem`, rows without are `listbox`/`option` (an `option`, `tab` or `button` must not contain a button). `use:containFocus` for menus and popovers (`Modal` does it itself), `use:scrollable` for content that only scrolls sideways, `ResizeHandle.svelte` for splitters. A top-level area gets `data-panel` and a label, so F6 reaches it.
+- **File status** is shown with `StatusBadge.svelte` (letter + full word for screen readers), never with colour alone.
 - **Git CLI helpers** in `git/writer.rs` are `pub(crate)`: `run_git`, `run_git_paths` (literal pathspecs after `--`), `safe_ref` (reject leading `-`), `rev_exists`. Always pass `--` before paths and validate refs with `safe_ref`.
 
 ### Adding a new component
@@ -169,13 +171,17 @@ all of them green locally before pushing. Releases are built separately by `rele
 
 ### Frontend
 
-- E2E: `e2e/run.mjs` runs `e2e/scenarios/*.mjs` against the debug build through `tauri-driver` with a tiny W3C WebDriver client (`e2e/webdriver.mjs`, no WebdriverIO). `e2e/harness.mjs` gives each scenario its own app, throwaway XDG dirs, git config and repositories (opened via a pre-written `session.json`) and user-level actions (`app.click`, `app.menu`, `app.action` for the command palette, `app.tab`, `app.refocus`). A step also fails when the page logs an error. Hosting is faked with a local HTTP server set as the GitHub API URL (`scenarios/review.mjs`). Assert on the repository (`repo.log()`, `repo.status()`, file contents), not only on the UI. CI runs it in the `e2e` job (ubuntu-22.04, `webkit2gtk-driver`, Xvfb; failure screenshot + HTML are uploaded as artifacts). Select elements by existing `aria-label`s/classes; row actions only show on hover/selection, so click the row first.
+- E2E: `e2e/run.mjs` runs `e2e/scenarios/*.mjs` against the debug build through `tauri-driver` with a tiny W3C WebDriver client (`e2e/webdriver.mjs`, no WebdriverIO). `e2e/harness.mjs` gives each scenario its own app, throwaway XDG dirs, git config and repositories (opened via a pre-written `session.json`) and user-level actions (`app.click`, `app.menu`, `app.action` for the command palette, `app.tab`, `app.refocus`, `app.press` for real key presses). `app.accessible("<screen>")` runs axe-core in both themes: call it once on every new screen or dialog. Don't click with the interface zoomed: WebDriver ignores the zoom and hits the wrong place. A step also fails when the page logs an error. Hosting is faked with a local HTTP server set as the GitHub API URL (`scenarios/review.mjs`). Assert on the repository (`repo.log()`, `repo.status()`, file contents), not only on the UI. CI runs it in the `e2e` job (ubuntu-22.04, `webkit2gtk-driver`, Xvfb; failure screenshot + HTML are uploaded as artifacts). Select elements by existing `aria-label`s/classes; row actions only show on hover/selection, so click the row first.
 - E2E on Arch: `webkit2gtk-4.1` ships no `WebKitWebDriver`, but the one from the `webkitgtk-6.0` package of the same version works. To run scenarios in parallel give each its own `TWIG_E2E_PORT` and display (`xvfb-run -n <number>`; `-a` races when started at once and looks like a page crash).
 - Unit tests: Vitest in the `node` environment, next to the code (`foo.ts` → `foo.test.ts`). Test pure logic and stores; mock `../tauri` with `vi.mock` (see `stores/graph.test.ts`) and stub `window`/`document` where needed (see `keybindings.test.ts`). UI behaviour belongs in the e2e scenarios.
 
 - Svelte 5 runes (`$state`, `$derived`, `$effect`, `$props`) -- no legacy `let` reactivity
 - TailwindCSS v4 with custom `@theme` tokens in `app.css` -- use `var(--color-*)` for colors
-- Dark theme only -- all colors defined in the design system
+- Dark and light theme: a colour is defined in `app.css` for both. `src/lib/contrast.test.ts` computes the WCAG contrast of the text/background pairs in use (4.5:1; graph lanes 3:1); add a pair there when a component introduces one
+- Accent and lane colours are fills. As text, icon or focus colour use `var(--ink-accent)` / `var(--ink-lane-N)`, which are mixed with the text colour to stay readable with every accent
+- `src/lib/guards/styles.test.ts` fails on `outline: none` without a `/* focus: <what shows it> */` comment, on fill colours used as text, and on accent buttons whose background a `.btn:hover` rule replaces
+- Buttons are at least 24×24 px (base rule in `app.css`); icon buttons need `align-items`/`justify-content: center`
+- Layout must hold at 200% zoom (640×400 CSS px): panels shrink or scroll, nothing is cut off
 - No nested `<button>` elements (Svelte 5 enforces valid HTML)
 - Font: system UI for interface, monospace for code/hashes/diffs
 
@@ -189,7 +195,7 @@ Border:            #292e42 (--color-border)
 Accent:            #7aa2f7 (--color-accent)
 Accent secondary:  #bb9af7 (--color-accent-secondary)
 Text primary:      #c0caf5 (--color-text-primary)
-Text muted:        #565f89 (--color-text-muted)
+Text muted:        #a0a7c7 (--color-text-muted)
 Diff add:          #9ece6a
 Diff delete:       #f7768e
 Lane colors:       #7aa2f7, #9ece6a, #e0af68, #f7768e, #bb9af7, #2ac3de
@@ -227,7 +233,7 @@ Visual settings (accent color, font sizes, theme) are applied as CSS custom prop
 | Section | Component | What it controls |
 |---------|-----------|------------------|
 | General | `GeneralSettings.svelte` | Default repo dir, auto-fetch interval, max commits, confirmations |
-| Appearance | `AppearanceSettings.svelte` | Theme (dark/light), accent color, interface/diff font sizes |
+| Appearance | `AppearanceSettings.svelte` | Theme (dark/light), accent color, interface zoom (`src/lib/zoom.ts`), interface/diff font sizes |
 | Editor & Diff | `EditorDiffSettings.svelte` | Diff view mode, tab size, context lines, whitespace, word wrap, external tools |
 | Git Configuration | `GitConfigSettings.svelte` | user.name/email, pull strategy, fetch.prune, GPG signing, LFS status |
 | Keybindings | `KeybindingsSettings.svelte` | View/rebind all keyboard shortcuts, reset to defaults |

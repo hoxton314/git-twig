@@ -325,7 +325,7 @@
   }
 
   .remote.busy {
-    opacity: 0.7;
+    cursor: progress;
   }
 
   .remote-info {
@@ -446,11 +446,10 @@
     background: var(--color-bg);
     color: var(--color-text-primary);
     font-size: 12px;
-    outline: none;
   }
 
   input:focus {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .form-actions {

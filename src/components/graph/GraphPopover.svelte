@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, type Snippet } from "svelte";
+  import { containFocus, focusables } from "../../lib/a11y/focus";
 
   interface Props {
     /** Accessible name of the dialog. */
@@ -23,13 +24,14 @@
     if (!anchor) return;
     const r = anchor.getBoundingClientRect();
     top = r.bottom + 4;
-    right = Math.max(4, window.innerWidth - r.right);
+    right = Math.max(4, Math.min(window.innerWidth - r.right, window.innerWidth - width - 4));
     maxHeight = Math.max(160, window.innerHeight - top - 8);
   }
 
   onMount(() => {
     place();
-    const prev = document.activeElement as HTMLElement | null;
+    // Popovers that focus a field of their own have done so already.
+    if (el && !el.contains(document.activeElement)) focusables(el)[0]?.focus();
     function onPointerDown(e: PointerEvent) {
       const target = e.target as HTMLElement;
       if (!el || el.contains(target)) return;
@@ -42,7 +44,6 @@
     return () => {
       window.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("resize", onclose);
-      if (prev && el?.contains(document.activeElement)) prev.focus({ preventScroll: true });
     };
   });
 
@@ -59,6 +60,7 @@
 <div
   class="graph-popover"
   bind:this={el}
+  use:containFocus
   role="dialog"
   tabindex="-1"
   aria-label={label}

@@ -113,6 +113,7 @@ await scenario("Basics", {
       if (!value.includes("initial commit") || !value.includes("add notes from e2e")) {
         throw new Error(`unexpected default message ${JSON.stringify(value)}`);
       }
+      await app.accessible("squash dialog");
       await session.execute(
         "arguments[0].value = 'add notes from e2e'; arguments[0].dispatchEvent(new Event('input', { bubbles: true }));",
         [el(box)],
@@ -146,9 +147,11 @@ await scenario("Basics", {
       await session.type(box, "from the e2e");
       await session.waitFor(".search .file-path", { pred: (t) => t.includes("notes.txt") });
       await session.waitFor(".search mark", { pred: (t) => t.some((x) => x.toLowerCase() === "from the e2e") });
+      await app.accessible("code search");
       const match = await session.findByText(".search .match", "from the e2e test");
       await session.click(match);
       await session.waitFor(".line.target", { pred: (t) => t.some((x) => x.includes("from the e2e test")) });
+      await app.accessible("blame");
       // Close the blame view again (Escape on the dialog) before the next step.
       await session.execute(
         "(document.querySelector('[role=dialog]') ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));",
@@ -240,6 +243,7 @@ await scenario("Basics", {
       const rows = await session.texts(".dash tbody tr");
       const cloned = rows.find((x) => x.includes("cloned")) ?? "";
       if (!cloned.includes("main") || !cloned.includes("✓")) throw new Error(`unexpected clone row: ${JSON.stringify(cloned)}`);
+      await app.accessible("dashboard");
       await session.click(await session.findByText(".dash .btn", "Fetch all"));
       await session.waitFor(".dash td.status", { pred: (t) => t.filter((x) => x === "Fetched").length >= 3, timeout: 60_000 });
       await session.execute(

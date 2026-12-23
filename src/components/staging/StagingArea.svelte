@@ -151,6 +151,7 @@
       class="toolbar-btn icon-only"
       onclick={() => repoPath && refreshStatus(repoPath)}
       title={$t("common.refresh")}
+      aria-label={$t("common.refresh")}
     >
       <RefreshCw size={14} />
     </button>
@@ -164,12 +165,14 @@
     />
   {/if}
 
-  <ChangedFiles />
+  <div class="body">
+    <ChangedFiles />
 
-  <!-- Stash -->
-  <StashPanel />
+    <!-- Stash -->
+    <StashPanel />
 
-  <CommitBox />
+    <CommitBox />
+  </div>
 </div>
 
 <style>
@@ -181,9 +184,20 @@
     font-size: 12px;
   }
 
+  /* The lists shrink to a few rows first; when that is not enough (a short
+     window, a large zoom), the whole panel scrolls. */
+  .body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
   /* Toolbar */
   .toolbar {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
     padding: 8px;
     border-bottom: 1px solid var(--color-border);
@@ -214,6 +228,8 @@
   }
 
   .toolbar-btn.push-more {
+    justify-content: center;
+    min-width: 24px;
     padding: 4px 3px;
     margin-left: -3px;
   }

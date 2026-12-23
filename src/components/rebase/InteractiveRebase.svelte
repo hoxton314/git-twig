@@ -16,6 +16,7 @@
   import * as tauri from "../../lib/tauri";
   import type { RebaseAction, RebaseCommit, RebaseTodoItem } from "../../lib/types/git";
   import { t, tr, type MessageKey } from "../../lib/i18n";
+  import { roving } from "../../lib/a11y/roving";
 
   interface Row {
     commit: RebaseCommit;
@@ -316,7 +317,7 @@
       {keysHint[0]}<kbd>p</kbd> <kbd>r</kbd> <kbd>e</kbd> <kbd>s</kbd> <kbd>f</kbd> <kbd>d</kbd>{keysHint[1] ?? ""}
     </div>
 
-    <div class="list" bind:this={listEl} class:dragging={dragFrom !== null}>
+    <div class="list" bind:this={listEl} class:dragging={dragFrom !== null} role="group" aria-label={$t("rebase.commits")} use:roving={{ items: ".row" }}>
       {#if loading}
         <div class="empty"><Loader2 size={14} class="spinner" /> {$t("rebase.loadingCommits")}</div>
       {:else if loadError}
@@ -328,22 +329,23 @@
           {#if dropAt === i && dragFrom !== null && dropAt !== dragFrom && dropAt !== dragFrom + 1}
             <div class="drop-line"></div>
           {/if}
-          <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
           <div
             class="row action-{row.action}"
             class:dragged={dragFrom === i}
             data-row={i}
-            tabindex="0"
+            tabindex="-1"
             role="group"
             aria-label="{row.action} {row.commit.short_oid} {row.commit.summary}"
             onkeydown={(e) => onRowKey(e, i)}
           >
             <div class="row-main">
+              <!-- svelte-ignore a11y_no_static_element_interactions -->
+              <!-- Mouse only; the keyboard has Alt+arrows and the buttons on the right. -->
               <span
                 class="handle"
-                role="button"
-                tabindex="-1"
-                aria-label={$t("rebase.dragToReorder")}
+                aria-hidden="true"
+                title={$t("rebase.dragToReorder")}
                 onpointerdown={(e) => onHandleDown(e, i)}
                 onpointermove={onHandleMove}
                 onpointerup={onHandleUp}
@@ -461,11 +463,10 @@
     color: var(--color-text-primary);
     font-family: var(--font-mono);
     font-size: 12px;
-    outline: none;
   }
 
   .base-row input[type="text"]:focus {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .base-row input:disabled {
@@ -488,7 +489,7 @@
     padding: 6px 8px;
     border-radius: 4px;
     background: color-mix(in srgb, var(--color-lane-2) 12%, transparent);
-    color: var(--color-lane-2);
+    color: var(--ink-lane-2);
     font-size: 12px;
   }
 
@@ -536,19 +537,18 @@
   .row {
     border-bottom: 1px solid var(--color-border);
     border-left: 3px solid transparent;
-    outline: none;
   }
 
   .row:focus-visible {
     background: var(--color-surface);
-    box-shadow: inset 0 0 0 1px var(--color-accent);
+    outline-offset: -2px;
   }
 
   .row.dragged {
     opacity: 0.4;
   }
 
-  .row.action-reword { border-left-color: var(--color-accent); }
+  .row.action-reword { border-left-color: var(--ink-accent); }
   .row.action-edit { border-left-color: var(--color-lane-2); }
   .row.action-squash,
   .row.action-fixup { border-left-color: var(--color-accent-secondary); }
@@ -593,7 +593,7 @@
   .oid {
     font-family: var(--font-mono);
     font-size: 11px;
-    color: var(--color-accent);
+    color: var(--ink-accent);
     flex-shrink: 0;
   }
 
@@ -635,8 +635,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
     border: none;
     border-radius: 3px;
     background: transparent;
@@ -668,11 +668,10 @@
     font-family: var(--font-mono);
     font-size: 12px;
     resize: vertical;
-    outline: none;
   }
 
   .msg:focus {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .drop-line {
@@ -722,9 +721,14 @@
 
   .btn.primary {
     background: var(--color-accent);
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
     color: var(--color-on-accent);
     font-weight: 500;
+  }
+
+  .btn.primary:hover:not(:disabled) {
+    background: var(--color-accent);
+    filter: brightness(1.08);
   }
 
   .btn:disabled {

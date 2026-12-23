@@ -130,6 +130,9 @@ previous revision.
 **Dark and light themes,** any accent colour, your own fonts and fully custom colour themes.
 Available in English and Polish.
 
+**Accessible:** everything works from the keyboard, text meets WCAG 2.2 AA contrast in both
+built-in themes, and the interface zooms up to 200%.
+
 ## Keyboard shortcuts
 
 | Shortcut | Action |
@@ -145,6 +148,8 @@ Available in English and Polish.
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> / <kbd>Ctrl</kbd>+<kbd>W</kbd> | Open repository / close tab |
 | <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | Next tab |
 | <kbd>Ctrl</kbd>+<kbd>B</kbd> | Toggle sidebar |
+| <kbd>F6</kbd> / <kbd>Shift</kbd>+<kbd>F6</kbd> | Next / previous panel |
+| <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> | Zoom in / out / reset |
 
 All shortcuts can be changed in **Settings → Keybindings**.
 

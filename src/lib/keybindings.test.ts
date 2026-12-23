@@ -114,6 +114,29 @@ describe("dispatch", () => {
     expect(palette).toHaveBeenCalledOnce();
   });
 
+  it("zooms from anywhere, with whichever key has the plus", () => {
+    const zoom = vi.fn();
+    const out = vi.fn();
+    const reset = vi.fn();
+    kb.onAction("zoom_in", zoom);
+    kb.onAction("zoom_out", out);
+    kb.onAction("zoom_reset", reset);
+    press({ key: "=", ctrlKey: true });
+    press({ key: "+", ctrlKey: true, shiftKey: true });
+    press({ key: "+", ctrlKey: true, code: "NumpadAdd" });
+    press({ key: "=", ctrlKey: true, tag: "TEXTAREA" });
+    modalOpen = true;
+    press({ key: "=", ctrlKey: true });
+    press({ key: "-", ctrlKey: true, tag: "INPUT" });
+    press({ key: "0", ctrlKey: true });
+    expect(zoom).toHaveBeenCalledTimes(5);
+    expect(out).toHaveBeenCalledOnce();
+    expect(reset).toHaveBeenCalledOnce();
+    press({ key: "+", shiftKey: true });
+    press({ key: "+", ctrlKey: true, altKey: true });
+    expect(zoom).toHaveBeenCalledTimes(5);
+  });
+
   it("keeps a newer registration when an older one unsubscribes", () => {
     const first = vi.fn();
     const second = vi.fn();

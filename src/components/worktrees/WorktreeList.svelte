@@ -3,6 +3,7 @@
   import { ask } from "@tauri-apps/plugin-dialog";
   import { FolderGit2, Plus, ChevronDown, ChevronRight, Lock, TriangleAlert } from "lucide-svelte";
   import ContextMenu, { type MenuItem } from "../shared/ContextMenu.svelte";
+  import { roving } from "../../lib/a11y/roving";
   import { activeRepoPath, openRepos } from "../../lib/stores/repos";
   import { refreshAll } from "../../lib/stores/graph";
   import { settings } from "../../lib/stores/settings";
@@ -133,13 +134,15 @@
     </div>
 
     {#if expanded}
+      <div role="listbox" aria-label={$t("worktrees.title")} use:roving={{ items: ".item", current: ".current" }}>
       {#each list as w (w.path)}
         <div
           class="item"
           class:current={w.is_current}
           class:stale={w.is_prunable}
-          role="button"
-          tabindex="0"
+          role="option"
+          tabindex="-1"
+          aria-selected={w.is_current}
           title={w.is_current ? $t("worktrees.itemTitleCurrent", { path: w.path }) : $t("worktrees.itemTitle", { path: w.path })}
           onclick={() => open(w)}
           onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), open(w))}
@@ -148,11 +151,12 @@
           <FolderGit2 size={13} />
           <span class="name">{label(w)}</span>
           {#if w.is_main}<span class="tag">{$t("worktrees.mainTag")}</span>{/if}
-          {#if w.is_locked}<Lock size={11} />{/if}
-          {#if w.is_prunable}<TriangleAlert size={11} />{/if}
+          {#if w.is_locked}<Lock size={11} /><span class="sr-only">{$t("worktrees.locked")}</span>{/if}
+          {#if w.is_prunable}<TriangleAlert size={11} /><span class="sr-only">{$t("worktrees.missingShort")}</span>{/if}
           <span class="dir">{tail(w.path)}</span>
         </div>
       {/each}
+      </div>
     {/if}
   </div>
 {/if}
@@ -185,6 +189,7 @@
     background: none;
     color: var(--color-text-muted);
     cursor: pointer;
+    min-height: 24px;
     padding: 0;
   }
 
@@ -196,7 +201,6 @@
   }
 
   .count {
-    opacity: 0.6;
     margin-left: 4px;
   }
 
@@ -234,7 +238,7 @@
   }
 
   .item.current {
-    color: var(--color-accent);
+    color: var(--ink-accent);
     cursor: default;
   }
 

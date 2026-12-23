@@ -165,7 +165,7 @@
     padding: 0;
     border: none;
     background: transparent;
-    color: var(--color-accent);
+    color: var(--ink-accent);
     font-size: 0.75rem;
     cursor: pointer;
   }
@@ -215,7 +215,7 @@
     background: transparent;
   }
   .release-notes :global(a) {
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
   .update-actions {
     display: flex;

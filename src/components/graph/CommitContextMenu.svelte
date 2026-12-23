@@ -25,6 +25,7 @@
     squashTarget,
     undoHistoryOpen,
   } from "../../lib/stores/commitUi";
+  import { openMenuAtFocus } from "../../lib/a11y/focus";
   import { onAction } from "../../lib/keybindings";
   import {
     checkoutCommitAction,
@@ -215,11 +216,20 @@
 
   /** Open the menu for the selected commit, anchored to its row. */
   function openForSelected() {
-    // Shift+F10 is global; other lists (files, branches) handle it for their
-    // own focused rows, so only act when focus is in the graph or nowhere.
+    // Shift+F10 is global: outside the graph it opens the menu of whatever
+    // has the focus (a tab, a branch, a file).
     const active = document.activeElement;
-    if (active && active !== document.body && !active.closest(".commit-graph")) return;
+    if (active && active !== document.body && !active.closest(".commit-graph")) {
+      openMenuAtFocus();
+      return;
+    }
     const oid = $selectedCommitOid;
+    if (oid === "__wip__") {
+      const wip = document.getElementById("commit-row-wip");
+      const r = wip?.getBoundingClientRect();
+      if (r) wip?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.left + 32, clientY: r.bottom }));
+      return;
+    }
     if (!findCommit(oid)) return;
     const row = document.querySelector<HTMLElement>(".commit-graph .commit-row.selected");
     const area = document.querySelector<HTMLElement>(".commit-graph");

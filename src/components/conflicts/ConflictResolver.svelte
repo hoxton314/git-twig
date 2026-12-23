@@ -25,6 +25,8 @@
   import { settings } from "../../lib/stores/settings";
   import { toast, toastError } from "../../lib/stores/toasts";
   import * as tauri from "../../lib/tauri";
+  import { scrollBehavior } from "../../lib/a11y/focus";
+  import { roving } from "../../lib/a11y/roving";
   import type { ConflictVersions } from "../../lib/types/git";
   import {
     parseConflicts,
@@ -154,7 +156,7 @@
     queueMicrotask(() => {
       scroller
         ?.querySelector(`[data-conflict="${current}"]`)
-        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+        ?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
     });
   }
 
@@ -282,6 +284,9 @@
   );
   const oursLabel = $derived(st?.ours_label ?? $t("conflicts.ours"));
   const theirsLabel = $derived(st?.theirs_label ?? $t("conflicts.theirs"));
+  const tabLabel = $derived(
+    tab === "result" ? $t("conflicts.result") : tab === "ours" ? oursLabel : tab === "theirs" ? theirsLabel : $t("conflicts.base"),
+  );
 
   const CHOICE_KEYS: Record<NonNullable<ConflictSegment["choice"]>, MessageKey> = {
     ours: "conflicts.choice.ours",
@@ -297,7 +302,7 @@
 <Modal open={visible} title={$t("conflicts.resolveTitle", { file: file ?? "" })} onclose={close} width="min(1200px, 94vw)">
   <div class="resolver">
     <div class="toolbar">
-      <div class="tabs" role="tablist">
+      <div class="tabs" role="tablist" aria-label={$t("conflicts.versions")} use:roving={{ items: '[role="tab"]', orientation: "horizontal", current: ".active" }}>
         <button role="tab" class="tab" class:active={tab === "result"} aria-selected={tab === "result"} onclick={() => (tab = "result")}>{$t("conflicts.result")}</button>
         <button role="tab" class="tab" class:active={tab === "ours"} aria-selected={tab === "ours"} onclick={() => (tab = "ours")}>{oursLabel}</button>
         <button role="tab" class="tab" class:active={tab === "theirs"} aria-selected={tab === "theirs"} onclick={() => (tab = "theirs")}>{theirsLabel}</button>
@@ -305,7 +310,7 @@
       </div>
       <span class="spacer"></span>
       {#if tab === "result" && canEditResult && !editMode}
-        <span class="counter">
+        <span class="counter" role="status">
           {#if conflictIdx.length === 0}
             {$t("conflicts.noMarkers")}
           {:else}
@@ -327,7 +332,8 @@
       {/if}
     </div>
 
-    <div class="content" bind:this={scroller}>
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div class="content" bind:this={scroller} role="tabpanel" aria-label={tabLabel} tabindex={editMode && tab === "result" ? -1 : 0}>
       {#if loading}
         <div class="notice"><Loader2 size={14} class="spinner" /> {$t("common.loading")}</div>
       {:else if loadError}
@@ -591,7 +597,7 @@
   }
 
   .block.current {
-    box-shadow: inset 0 0 0 1px var(--color-accent);
+    box-shadow: inset 0 0 0 1px var(--ink-accent);
   }
 
   .block-head {
@@ -633,7 +639,7 @@
   }
 
   .chip:hover {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .chip.ours {
@@ -641,7 +647,7 @@
   }
 
   .chip.theirs {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .marker {
@@ -658,7 +664,7 @@
   }
 
   .marker.theirs {
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 
   .editor {
@@ -673,7 +679,6 @@
     font-size: var(--diff-font-size, 12px);
     line-height: 1.5;
     resize: none;
-    outline: none;
     white-space: pre;
   }
 
@@ -709,9 +714,14 @@
 
   .btn.primary {
     background: var(--color-accent);
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
     color: var(--color-on-accent);
     font-weight: 500;
+  }
+
+  .btn.primary:hover:not(:disabled) {
+    background: var(--color-accent);
+    filter: brightness(1.08);
   }
 
   .btn:disabled,

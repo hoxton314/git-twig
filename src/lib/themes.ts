@@ -150,7 +150,7 @@ export function contrastWarnings(colors: Partial<Record<ThemeToken, string>>): s
   const pairs: [ThemeToken, ThemeToken, number][] = [
     ["--color-text-primary", "--color-bg", 4.5],
     ["--color-text-primary", "--color-surface", 4.5],
-    ["--color-text-muted", "--color-bg", 3],
+    ["--color-text-muted", "--color-bg", 4.5],
   ];
   for (const [fg, bg, min] of pairs) {
     const c = colors[fg] && colors[bg] ? contrast(colors[fg]!, colors[bg]!) : null;

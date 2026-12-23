@@ -28,6 +28,9 @@ pub struct AppSettings {
     pub theme: String,
     #[serde(default = "default_accent_color")]
     pub accent_color: String,
+    /// Zoom of the whole interface in percent.
+    #[serde(default = "default_zoom_percent")]
+    pub zoom_percent: u32,
     #[serde(default = "default_font_size")]
     pub font_size: u32,
     #[serde(default = "default_font_size")]
@@ -186,6 +189,9 @@ fn default_theme() -> String {
 fn default_accent_color() -> String {
     "#7aa2f7".to_string()
 }
+fn default_zoom_percent() -> u32 {
+    100
+}
 fn default_font_size() -> u32 {
     13
 }
@@ -232,6 +238,7 @@ impl Default for AppSettings {
             restore_tabs_on_startup: true,
             theme: default_theme(),
             accent_color: default_accent_color(),
+            zoom_percent: default_zoom_percent(),
             font_size: default_font_size(),
             diff_font_size: default_font_size(),
             diff_view_mode: default_diff_view(),

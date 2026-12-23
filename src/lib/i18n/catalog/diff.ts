@@ -66,6 +66,9 @@ export const en = {
 
   // ── Hunk ───────────────────────────────────────────────────────────
   "diff.noNewlineAtEof": "No newline at end of file",
+  "diff.lineAdded": "added",
+  "diff.lineRemoved": "removed",
+  "diff.lineLabel": "Line {line}, {change}",
   "diff.selectLine": "Select line (Shift+click for a range)",
   "diff.lineCount": { one: "{count} line", other: "{count} lines" },
   "diff.stageLines": "Stage lines",
@@ -88,6 +91,8 @@ export const en = {
   "diff.image.sideBySide": "Side by side",
   "diff.image.swipe": "Swipe",
   "diff.image.onionSkin": "Onion skin",
+  "diff.image.mode": "How to compare the images",
+  "diff.image.fadeSlider": "Visibility of the new image",
   "diff.image.before": "Before",
   "diff.image.after": "After",
   "diff.image.swipeSlider": "Swipe between before and after",
@@ -114,10 +119,6 @@ export const en = {
   "history.loadingDiff": "Loading diff…",
   "history.noChangesInCommit": "No changes to this file in this commit",
   "history.selectCommit": "Select a commit",
-  "history.status.added": "added",
-  "history.status.modified": "modified",
-  "history.status.deleted": "deleted",
-  "history.status.renamed": "renamed",
   "history.notInGraph": "That commit is not in the loaded graph (it may be beyond the commit limit); showing its diff.",
   "history.notInGraphTitle": "Commit not in graph",
   "history.time.justNow": "just now",
@@ -126,6 +127,7 @@ export const en = {
   "history.time.daysAgo": "{count}d ago",
   "history.time.monthsAgo": "{count}mo ago",
   "history.picker.filter": "Filter files",
+  "history.picker.count": { one: "{count} file", other: "{count} files" },
   "history.picker.filterPlaceholder": "Filter files…",
   "history.picker.loading": "Loading files…",
   "history.picker.noFiles": "No files",
@@ -161,6 +163,7 @@ export const en = {
 
   // ── Code search ────────────────────────────────────────────────────
   "search.title": "Search Code",
+  "search.results": "Search results",
   "search.queryLabel": "Search code",
   "search.regexPlaceholder": "Regular expression (POSIX extended)",
   "search.textPlaceholder": "Text to find",
@@ -273,6 +276,9 @@ export const pl: Translation<typeof en> = {
 
   // ── Hunk ───────────────────────────────────────────────────────────
   "diff.noNewlineAtEof": "Brak znaku nowej linii na końcu pliku",
+  "diff.lineAdded": "dodana",
+  "diff.lineRemoved": "usunięta",
+  "diff.lineLabel": "Linia {line}, {change}",
   "diff.selectLine": "Zaznacz linię (Shift+klik zaznacza zakres)",
   "diff.lineCount": {
     one: "{count} linia",
@@ -300,6 +306,8 @@ export const pl: Translation<typeof en> = {
   "diff.image.sideBySide": "Obok siebie",
   "diff.image.swipe": "Przesuwanie",
   "diff.image.onionSkin": "Nakładanie",
+  "diff.image.mode": "Sposób porównania obrazów",
+  "diff.image.fadeSlider": "Widoczność nowego obrazu",
   "diff.image.before": "Przed",
   "diff.image.after": "Po",
   "diff.image.swipeSlider": "Przesuwaj między wersją przed i po",
@@ -326,10 +334,6 @@ export const pl: Translation<typeof en> = {
   "history.loadingDiff": "Wczytywanie różnic…",
   "history.noChangesInCommit": "Brak zmian tego pliku w tym commicie",
   "history.selectCommit": "Wybierz commit",
-  "history.status.added": "dodany",
-  "history.status.modified": "zmodyfikowany",
-  "history.status.deleted": "usunięty",
-  "history.status.renamed": "przemianowany",
   "history.notInGraph": "Tego commitu nie ma we wczytanym grafie (może być poza limitem commitów); pokazuję jego zmiany.",
   "history.notInGraphTitle": "Commitu nie ma w grafie",
   "history.time.justNow": "przed chwilą",
@@ -341,6 +345,7 @@ export const pl: Translation<typeof en> = {
   },
   "history.time.monthsAgo": "{count} mies. temu",
   "history.picker.filter": "Filtruj pliki",
+  "history.picker.count": { one: "{count} plik", few: "{count} pliki", many: "{count} plików", other: "{count} pliku" },
   "history.picker.filterPlaceholder": "Filtruj pliki…",
   "history.picker.loading": "Wczytywanie plików…",
   "history.picker.noFiles": "Brak plików",
@@ -381,6 +386,7 @@ export const pl: Translation<typeof en> = {
 
   // ── Code search ────────────────────────────────────────────────────
   "search.title": "Szukaj w kodzie",
+  "search.results": "Wyniki wyszukiwania",
   "search.queryLabel": "Szukaj w kodzie",
   "search.regexPlaceholder": "Wyrażenie regularne (POSIX extended)",
   "search.textPlaceholder": "Tekst do znalezienia",

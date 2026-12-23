@@ -87,6 +87,7 @@
       <div class="setting-control">
         <select
           value={s.auto_fetch_interval}
+          aria-label={$t("settings.general.autoFetch")}
           onchange={(e) => updateGlobalSettings({ auto_fetch_interval: Number(e.currentTarget.value) })}
         >
           {#each fetchIntervalOptions as opt (opt.value)}
@@ -144,6 +145,7 @@
           max="50000"
           step="500"
           value={s.max_commits}
+          aria-label={$t("settings.general.commitsPerPage")}
           onchange={(e) => {
             const v = commitNumber(e.currentTarget, s.max_commits, 100, 50000);
             if (v !== null) updateGlobalSettings({ max_commits: v });
@@ -198,6 +200,7 @@
         <label class="toggle">
           <input
             type="checkbox"
+            aria-label={$t("settings.general.treeView")}
             checked={s.staging_tree_view}
             onchange={() => updateGlobalSettings({ staging_tree_view: !s.staging_tree_view })}
           />
@@ -323,8 +326,7 @@
   }
 
   input[type="number"]:focus {
-    outline: none;
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   input[type="number"] {
@@ -355,7 +357,7 @@
   }
 
   .btn-secondary:hover {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .btn-ghost {

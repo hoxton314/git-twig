@@ -47,6 +47,8 @@
   } from "../../lib/types/hosting";
   import { relativeTime, reviewLabel, stateLabel, markers, segments } from "./prFormat";
   import { t, tr, type MessageKey } from "../../lib/i18n";
+  import StatusBadge from "../shared/StatusBadge.svelte";
+  import { roving } from "../../lib/a11y/roving";
 
   interface Props {
     repoPath: string;
@@ -344,6 +346,13 @@
   const prSign = $derived(remote.provider === "gitlab" ? "!" : "#");
 
   const CHECK_ICON: Record<string, string> = { success: "✓", failure: "✗", pending: "●", neutral: "–" };
+  const CHECK_STATE: Record<string, MessageKey> = {
+    success: "prs.checkPassed",
+    failure: "prs.checkFailed",
+    pending: "prs.checkRunning",
+    neutral: "prs.checkNeutral",
+  };
+  const checkState = (state: string) => (CHECK_STATE[state] ? $t(CHECK_STATE[state]) : state);
 </script>
 
 {#snippet threadView(thread: PrThread)}
@@ -367,7 +376,7 @@
 {/snippet}
 
 <div class="pr-view" bind:this={root}>
-  <header class="pr-header">
+  <div class="pr-header">
     <div class="title-row">
       <h3 class="pr-title">{shown.title} <span class="pr-num">{prSign}{shown.number}</span></h3>
     </div>
@@ -409,9 +418,9 @@
         <span>{$t("prs.openInBrowser")}</span>
       </button>
     </div>
-  </header>
+  </div>
 
-  <div class="tabs" role="tablist">
+  <div class="tabs" role="tablist" aria-label={shown.title} use:roving={{ items: '[role="tab"]', orientation: "horizontal", current: ".active" }}>
     <button class="tab" class:active={tab === "conversation"} role="tab" aria-selected={tab === "conversation"} onclick={() => selectTab("conversation")}>{$t("prs.tabConversation")}{#if entryCount}{"\u00a0"}<span class="count">{entryCount}</span>{/if}</button>
     <button class="tab" class:active={tab === "files"} role="tab" aria-selected={tab === "files"} onclick={() => selectTab("files")}>
       {$t("prs.tabFiles")}{#if detail?.changed_files != null}{"\u00a0"}<span class="count">{detail.changed_files}</span>{/if}
@@ -421,12 +430,13 @@
     </button>
   </div>
 
-  <div class="tab-body">
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <div class="tab-body" role="tabpanel" tabindex="0" aria-label={$t(tab === "conversation" ? "prs.tabConversation" : tab === "files" ? "prs.tabFiles" : "prs.tabChecks")}>
     {#if tab === "conversation"}
       {#if loadingDetail}
         <div class="placeholder"><Loader2 size={16} class="spinner" /> {$t("common.loading")}</div>
       {:else if detailError}
-        <div class="error">{detailError}</div>
+        <div class="error" role="alert">{detailError}</div>
       {:else if detail && detail.body.trim()}
         <Markdown source={detail.body} />
       {:else if detail}
@@ -444,7 +454,7 @@
       {#if loadingFiles}
         <div class="placeholder"><Loader2 size={16} class="spinner" /> {$t("prs.loadingFiles")}</div>
       {:else if filesError}
-        <div class="error">{filesError}</div>
+        <div class="error" role="alert">{filesError}</div>
       {:else if files && files.length === 0}
         <div class="placeholder">{$t("prs.noFiles")}</div>
       {:else if files}
@@ -464,11 +474,11 @@
           <div class="file">
             <button class="file-header" onclick={() => toggleFile(f.path)} aria-expanded={!collapsed.has(f.path)}>
               {#if collapsed.has(f.path)}<ChevronRight size={13} />{:else}<ChevronDown size={13} />{/if}
-              <span class="file-status {f.status}">{f.status[0].toUpperCase()}</span>
+              <StatusBadge status={f.status} small />
               <span class="file-path" title={f.path}>
                 {#if f.old_path}<span class="old-path">{f.old_path} → </span>{/if}{f.path}
               </span>
-              {#if talk}<span class="talk" title={$t("prs.commentsInFile", { count: talk })}><MessageSquare size={11} /> {talk}</span>{/if}
+              {#if talk}<span class="talk" role="img" aria-label={$t("prs.commentsInFile", { count: talk })} title={$t("prs.commentsInFile", { count: talk })}><MessageSquare size={11} /> {talk}</span>{/if}
               <span class="file-stats"><span class="add">+{f.additions}</span> <span class="del">−{f.deletions}</span></span>
             </button>
             {#if !collapsed.has(f.path)}
@@ -536,7 +546,7 @@
         <ul class="checks">
           {#each checks as c, ci_i (ci_i)}
             <li class="check">
-              <span class="check-icon {c.state}">{CHECK_ICON[c.state]}</span>
+              <span class="check-icon {c.state}" role="img" aria-label={checkState(c.state)} title={checkState(c.state)}>{CHECK_ICON[c.state]}</span>
               <span class="check-name">{c.name}</span>
               {#if c.description}<span class="check-desc">{c.description}</span>{/if}
               {#if c.url}
@@ -609,7 +619,7 @@
     padding: 1px 5px;
     border-radius: 3px;
     background: var(--color-surface-elevated);
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 
   .state-pill {
@@ -629,7 +639,7 @@
   }
 
   .state-pill.merged {
-    color: var(--color-accent-secondary);
+    color: var(--ink-accent-secondary);
   }
 
   .state-pill.draft {
@@ -687,7 +697,7 @@
   }
 
   .btn:hover:not(:disabled) {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .btn:disabled {
@@ -721,7 +731,7 @@
 
   .tab.active {
     color: var(--color-text-primary);
-    border-bottom-color: var(--color-accent);
+    border-bottom-color: var(--ink-accent);
   }
 
   .count {
@@ -737,6 +747,12 @@
     overflow-y: scroll;
     padding: 12px 0;
     min-height: 0;
+  }
+
+  /* A short window or a large zoom: the header scrolls away with the rest. */
+  @media (max-height: 640px) {
+    .pr-view { overflow-y: scroll; }
+    .tab-body { flex: 1 0 240px; }
   }
 
   .placeholder {
@@ -788,7 +804,7 @@
 
   .draft {
     padding: 8px 10px;
-    border: 1px dashed var(--color-accent);
+    border: 1px dashed var(--ink-accent);
     border-radius: 6px;
   }
 
@@ -801,9 +817,9 @@
 
   .tag {
     padding: 0 6px;
-    border: 1px solid var(--color-accent);
+    border: 1px solid var(--ink-accent);
     border-radius: 8px;
-    color: var(--color-accent);
+    color: var(--ink-accent);
     font-size: 10px;
   }
 
@@ -811,7 +827,7 @@
     padding: 0;
     border: none;
     background: none;
-    color: var(--color-accent);
+    color: var(--ink-accent);
     font-size: 11px;
     cursor: pointer;
   }
@@ -825,7 +841,7 @@
     align-items: center;
     gap: 3px;
     flex-shrink: 0;
-    color: var(--color-accent);
+    color: var(--ink-accent);
     font-size: 11px;
   }
 
@@ -849,19 +865,6 @@
     text-align: left;
     cursor: pointer;
   }
-
-  .file-status {
-    font-family: var(--font-mono);
-    font-size: 10px;
-    font-weight: 700;
-    width: 14px;
-    text-align: center;
-  }
-
-  .file-status.added { color: var(--color-diff-add-text); }
-  .file-status.deleted { color: var(--color-diff-del-text); }
-  .file-status.modified { color: var(--color-lane-2); }
-  .file-status.renamed { color: var(--color-accent-secondary); }
 
   .file-path {
     flex: 1;
@@ -928,7 +931,7 @@
 
   .check-icon.success { color: var(--color-diff-add-text); }
   .check-icon.failure { color: var(--color-diff-del-text); }
-  .check-icon.pending { color: var(--color-lane-2); }
+  .check-icon.pending { color: var(--ink-lane-2); }
   .check-icon.neutral { color: var(--color-text-muted); }
 
   .check-name {

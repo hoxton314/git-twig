@@ -16,6 +16,8 @@
   import { getContext, tick, untrack, type Snippet } from "svelte";
   import { readable } from "svelte/store";
   import { t } from "../../lib/i18n";
+  import { roving } from "../../lib/a11y/roving";
+  import { scrollable } from "../../lib/a11y/scrollable";
   import { DIFF_SEARCH_CONTEXT, type DiffSearchRegistry } from "../../lib/diff/searchRegistry";
 
   interface Props {
@@ -416,16 +418,22 @@
     return c;
   }
 
+  // The tint and the +/- sign say it to everyone else.
+  const changeLabel = (ri: number) => (rows[ri].origin === "+" ? $t("diff.lineAdded") : $t("diff.lineRemoved"));
+  const lineLabel = (ri: number, n: number) => $t("diff.lineLabel", { line: n, change: changeLabel(ri) });
+  /** The line buttons of a hunk are one Tab stop; the arrow keys move between them. */
+  const LINE_KEYS = { items: ".ln-btn", current: ".on" };
+
   const selectable = $derived(actions !== null && !!onaction);
   const selCount = $derived(selected.size);
 </script>
 
-{#snippet eol()}<span class="no-eol" title={$t("diff.noNewlineAtEof")}>&#8856;</span>{/snippet}
+{#snippet eol()}<span class="no-eol" role="img" aria-label={$t("diff.noNewlineAtEof")} title={$t("diff.noNewlineAtEof")}>&#8856;</span>{/snippet}
 
 {#snippet text(ri: number, side: string)}{#each seg(ri) as s, si (si)}{#if s.cls || s.changed || s.match >= 0}{@const mid = s.match >= 0 ? `${matchPrefix}:${ri}:${side}:${s.match}` : undefined}<span class={segClass(s, mid)} data-m={mid} data-match-start={s.matchStart ? "" : undefined}>{s.text}</span>{:else}{s.text}{/if}{/each}{#if rows[ri].noEol}{@render eol()}{/if}{/snippet}
 
 <!-- `anchor`: the line number that stands for the row (context rows show two). -->
-{#snippet lineno(ri: number, n: number | null, anchor: boolean)}{#if oncomment && anchor && n !== null}<button class="ln-btn comment" title={$t("prs.commentOnLine")} aria-label={$t("prs.commentOnLineN", { line: n })} onclick={() => oncomment(hunk.lines[rows[ri].src])}>{n}</button>{:else if selectable && isChange(rows[ri])}<button class="ln-btn" class:on={selected.has(ri)} aria-pressed={selected.has(ri)} title={$t("diff.selectLine")} onclick={(e) => toggleRow(ri, e)}>{n ?? ""}</button>{:else}{n ?? ""}{/if}{/snippet}
+{#snippet lineno(ri: number, n: number | null, anchor: boolean)}{#if oncomment && anchor && n !== null}<button class="ln-btn comment" title={$t("prs.commentOnLine")} aria-label={$t("prs.commentOnLineN", { line: n })} onclick={() => oncomment(hunk.lines[rows[ri].src])}>{n}</button>{:else if selectable && isChange(rows[ri])}<button class="ln-btn" class:on={selected.has(ri)} aria-pressed={selected.has(ri)} aria-label={n === null ? $t("diff.selectLine") : lineLabel(ri, n)} title={$t("diff.selectLine")} onclick={(e) => toggleRow(ri, e)}>{n ?? ""}</button>{:else}{n ?? ""}{#if anchor && n !== null && isChange(rows[ri])}<span class="sr-only">{changeLabel(ri)}</span>{/if}{/if}{/snippet}
 
 {#snippet belowRow(ri: number, cols: number)}{#if below && showsBelow(ri)}<tr class="below"><td colspan={cols}><div class="below-box"><div class="below-body">{@render below(hunk.lines[rows[ri].src])}</div></div></td></tr>{/if}{/snippet}
 
@@ -458,10 +466,10 @@
     </div>
   {/if}
 
-  <div class="hunk-scroll">
+  <div class="hunk-scroll" use:scrollable={{ label: hunk.header.trim(), disabled: selectable || !!oncomment }}>
     {#if mode === "unified"}
       <table class="unified-table">
-        <tbody bind:this={tbodyEl}>
+        <tbody bind:this={tbodyEl} use:roving={LINE_KEYS}>
           <tr class="spacer" aria-hidden="true" bind:this={topSpacer}><td colspan="4" style:height="{range.start * rowHeight()}px"></td></tr>
           {#each rows.slice(range.start, range.end) as line, k (range.start + k)}
             {@const i = range.start + k}
@@ -483,7 +491,7 @@
       </table>
     {:else}
       <table class="split-table">
-        <tbody bind:this={tbodyEl}>
+        <tbody bind:this={tbodyEl} use:roving={LINE_KEYS}>
           <tr class="spacer" aria-hidden="true" bind:this={topSpacer}><td colspan="5" style:height="{range.start * rowHeight()}px"></td></tr>
           {#each splitPairs.slice(range.start, range.end) as pair, k (range.start + k)}
             {@const o = pair.oldRow}
@@ -553,7 +561,7 @@
   }
 
   .sel-count {
-    color: var(--color-accent);
+    color: var(--ink-accent);
     margin-right: 4px;
   }
 
@@ -564,13 +572,13 @@
     background: var(--color-surface);
     color: var(--color-text-primary);
     font-size: 11px;
-    line-height: 18px;
+    line-height: 20px;
     cursor: pointer;
   }
 
   .hunk-btn:hover:not(:disabled) {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
+    border-color: var(--ink-accent);
+    color: var(--ink-accent);
   }
 
   .hunk-btn.danger:hover:not(:disabled) {
@@ -666,14 +674,11 @@
     padding-right: 8px;
   }
 
-  .unified-table .lineno,
-  .split-table .lineno {
-    opacity: 0.6;
-  }
-
+  /* Lower than 24px: one per line of text. Whole hunks have a real button. */
   .ln-btn {
     display: block;
     width: 100%;
+    min-width: 0;
     min-height: 1.5em;
     padding: 0;
     border: none;
@@ -685,7 +690,7 @@
   }
 
   .ln-btn:hover {
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 
   tr.line:hover .ln-btn.comment::before {
@@ -694,7 +699,7 @@
     width: 14px;
     border-radius: 3px;
     background: var(--color-accent);
-    color: var(--color-bg);
+    color: var(--color-on-accent);
     font-weight: 700;
     text-align: center;
   }
@@ -723,21 +728,20 @@
   }
 
   .ln-btn.on {
-    color: var(--color-accent);
+    color: var(--ink-accent);
     font-weight: 700;
   }
 
   tr.selected .lineno,
   td.lineno.selected {
-    opacity: 1;
-    box-shadow: inset 3px 0 0 var(--color-accent);
+    box-shadow: inset 3px 0 0 var(--ink-accent);
   }
 
   tr.selected td,
   td.selected {
     background-image: linear-gradient(
-      color-mix(in srgb, var(--color-accent) 14%, transparent),
-      color-mix(in srgb, var(--color-accent) 14%, transparent)
+      color-mix(in srgb, var(--color-accent) 10%, transparent),
+      color-mix(in srgb, var(--color-accent) 10%, transparent)
     );
   }
 
@@ -784,7 +788,6 @@
   .no-eol {
     margin-left: 4px;
     color: var(--color-diff-del-text);
-    opacity: 0.8;
     user-select: none;
     cursor: help;
   }
@@ -793,12 +796,14 @@
   .line-add :global(.wd-changed),
   td.line-add :global(.wd-changed) {
     background: var(--color-diff-add-word-bg);
+    box-shadow: inset 0 -1px 0 var(--color-diff-add-text);
     border-radius: 2px;
   }
 
   .line-del :global(.wd-changed),
   td.line-del :global(.wd-changed) {
     background: var(--color-diff-del-word-bg);
+    box-shadow: inset 0 -1px 0 var(--color-diff-del-text);
     border-radius: 2px;
   }
 
@@ -840,6 +845,12 @@
   .hunk :global(.hljs-quote) {
     color: var(--color-syntax-comment);
     font-style: italic;
+  }
+
+  /* The tint of a changed word is too strong for the muted comment color. */
+  .hunk :global(.wd-changed.hljs-comment),
+  .hunk :global(.wd-changed.hljs-quote) {
+    color: var(--color-text-primary);
   }
 
   .hunk :global(.hljs-title),

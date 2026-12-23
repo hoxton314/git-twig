@@ -157,7 +157,7 @@
     padding: 0;
     border: none;
     background: none;
-    color: var(--color-accent);
+    color: var(--ink-accent);
     font-size: 11px;
     cursor: pointer;
   }

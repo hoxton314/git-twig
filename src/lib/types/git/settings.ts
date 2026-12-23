@@ -35,6 +35,8 @@ export interface AppSettings {
   check_updates_on_startup: boolean;
   skipped_update_version: string | null;
   accent_color: string;
+  /** Zoom of the whole interface in percent (see lib/zoom). */
+  zoom_percent: number;
   font_size: number;
   diff_font_size: number;
   // Editor & Diff

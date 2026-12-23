@@ -142,14 +142,15 @@
   }
 
   .input-wrap:focus-within {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
+    box-shadow: inset 0 0 0 1px var(--ink-accent);
   }
 
   .input-wrap input {
     flex: 1;
     border: none;
     background: none;
-    outline: none;
+    outline: none; /* focus: shown by the box around it */
     padding: 7px 0;
     color: var(--color-text-primary);
     font-family: var(--font-mono);
@@ -172,7 +173,7 @@
     padding: 6px 8px;
     border-radius: 4px;
     background: color-mix(in srgb, var(--color-lane-2) 12%, transparent);
-    color: var(--color-lane-2);
+    color: var(--ink-lane-2);
     font-size: 12px;
   }
 
@@ -213,9 +214,14 @@
 
   .btn.primary {
     background: var(--color-accent);
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
     color: var(--color-on-accent);
     font-weight: 500;
+  }
+
+  .btn.primary:hover:not(:disabled) {
+    background: var(--color-accent);
+    filter: brightness(1.08);
   }
 
   .btn:disabled {

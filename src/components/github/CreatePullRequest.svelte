@@ -196,7 +196,7 @@
 
 <Modal open={isOpen} title={$t("github.createPr", { pr: prWord })} onclose={handleClose} width="520px">
   {#if error}
-    <div class="error-banner">{error}</div>
+    <div class="error-banner" role="alert">{error}</div>
   {/if}
 
   {#if detecting}
@@ -212,7 +212,7 @@
   {:else if createdPr}
     <!-- Success -->
     <div class="success-state">
-      <div class="success-msg">
+      <div class="success-msg" role="status">
         {#each segments($t("github.prCreated", { pr: prWord, title: createdPr.title, ...markers("ref") })) as seg}{#if seg.param === "ref"}<strong>{target?.provider === "gitlab" ? "!" : "#"}{createdPr.number}</strong>{:else}{seg.text}{/if}{/each}
       </div>
       <div class="success-actions">
@@ -400,8 +400,7 @@
   }
 
   .branch-select:focus {
-    outline: none;
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .arrow {
@@ -429,8 +428,7 @@
   }
 
   .field-input:focus {
-    outline: none;
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .field-input::placeholder {
@@ -450,8 +448,7 @@
   }
 
   .field-textarea:focus {
-    outline: none;
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .field-textarea::placeholder {
@@ -488,7 +485,7 @@
   }
 
   .btn-primary:hover {
-    opacity: 0.9;
+    filter: brightness(1.08);
   }
 
   .btn-primary:disabled {
@@ -513,7 +510,7 @@
 
   .success-msg strong {
     font-family: var(--font-mono);
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 
   .success-actions {
@@ -558,7 +555,7 @@
   }
 
   .push-warning :global(svg:first-child) {
-    color: var(--color-lane-2);
+    color: var(--ink-lane-2);
     flex-shrink: 0;
   }
 
@@ -586,6 +583,6 @@
   }
 
   .btn-push:hover:not(:disabled) {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 </style>

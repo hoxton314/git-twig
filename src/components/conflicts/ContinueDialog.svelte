@@ -105,11 +105,10 @@
     font-family: var(--font-mono);
     font-size: 12px;
     resize: vertical;
-    outline: none;
   }
 
   .msg:focus {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .footer {
@@ -144,9 +143,14 @@
 
   .btn.primary {
     background: var(--color-accent);
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
     color: var(--color-on-accent);
     font-weight: 500;
+  }
+
+  .btn.primary:hover:not(:disabled) {
+    background: var(--color-accent);
+    filter: brightness(1.08);
   }
 
   .btn:disabled {

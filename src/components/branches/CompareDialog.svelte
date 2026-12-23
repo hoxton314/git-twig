@@ -2,6 +2,7 @@
 <script lang="ts">
   import Modal from "../shared/Modal.svelte";
   import { t, splitMessage } from "../../lib/i18n";
+  import { roving } from "../../lib/a11y/roving";
   import * as tauri from "../../lib/tauri";
   import { activeRepoPath } from "../../lib/stores/repos";
   import { selectedCommitOid } from "../../lib/stores/graph";
@@ -60,7 +61,7 @@
     {#if total === 0}
       <p class="none">{$t("branches.noCommits")}</p>
     {:else}
-      <ul>
+      <ul use:roving={{ items: ".commit" }}>
         {#each list as c (c.oid)}
           <li>
             <button class="commit" onclick={() => show(c)} title={$t("branches.showInGraph", { oid: c.short_oid })}>
@@ -85,7 +86,7 @@
       {#if loading}
         <p class="none">{$t("branches.comparing")}</p>
       {:else if error}
-        <p class="err">{error}</p>
+        <p class="err" role="alert">{error}</p>
       {:else if result}
         {#if result.ahead_count === 0 && result.behind_count === 0}
           <p class="none">{$t("branches.sameHistory")}</p>
@@ -115,7 +116,7 @@
   }
 
   .desc strong {
-    color: var(--color-accent);
+    color: var(--ink-accent);
   }
 
   h3 {
@@ -129,7 +130,7 @@
 
   .count {
     margin-left: 4px;
-    opacity: 0.7;
+    color: var(--color-text-muted);
   }
 
   ul {
@@ -161,12 +162,11 @@
   .commit:hover,
   .commit:focus-visible {
     background: var(--color-surface-elevated);
-    outline: none;
   }
 
   .sha {
     font-family: var(--font-mono);
-    color: var(--color-accent);
+    color: var(--ink-accent);
     flex-shrink: 0;
   }
 

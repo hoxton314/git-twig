@@ -58,8 +58,11 @@ await scenario("Tabs", {
       await app.tab("beta");
       await app.sees(".stash-item .stash-msg", "beta stash");
       await app.click('.stash-action-btn[title^="Pop"]');
-      await until(() => beta.status().join() === " M file.txt", "the stash to be popped");
+      // Not from the files: git restores them first and drops the entry later.
+      await app.toast("Stash popped");
       assertEqual(beta.git("stash", "list").trim(), "", "beta stash list");
+      assertEqual(beta.status(), [" M file.txt"], "beta status after popping");
+      await app.sees(".stash-item", "beta stash", { gone: true });
     });
 
     await step("an operation in one tab has no banner in the other", async () => {

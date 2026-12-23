@@ -29,6 +29,10 @@
   import GraphViewOptions from "./GraphViewOptions.svelte";
   import GotoRefPopover from "./GotoRefPopover.svelte";
   import { t } from "../../lib/i18n";
+  import { roving } from "../../lib/a11y/roving";
+
+  /** Radio groups: one Tab stop, arrow keys inside. */
+  const RADIOS = { items: "[role=radio]", orientation: "horizontal", current: "[aria-checked=true]" } as const;
 
   interface Props {
     loadedCount: number;
@@ -141,7 +145,7 @@
   }
 </script>
 
-<div class="graph-toolbar">
+<div class="graph-toolbar" class:searching={$searchOpen}>
   {#if $searchOpen}
     <div class="search" role="search">
       <span class="search-icon">
@@ -167,7 +171,7 @@
         onkeydown={onSearchKeydown}
       />
       <span class="count" class:error={$searchError !== null} aria-live="polite">{countLabel}</span>
-      <div class="segmented" role="radiogroup" aria-label={$t("graph.searchIn")}>
+      <div class="segmented" role="radiogroup" aria-label={$t("graph.searchIn")} use:roving={RADIOS}>
         <button
           role="radio"
           aria-checked={$searchKind === "commits"}
@@ -185,10 +189,10 @@
       </div>
       {#if $searchKind === "changes"}
         <label class="opt" title={$t("graph.searchRegexTitle")}>
-          <input type="checkbox" bind:checked={$changeOptions.regex} onchange={changedOption} /> .*
+          <input type="checkbox" aria-label={$t("graph.searchRegexLabel")} bind:checked={$changeOptions.regex} onchange={changedOption} /> .*
         </label>
         <label class="opt" title={$t("graph.searchMatchCase")}>
-          <input type="checkbox" bind:checked={$changeOptions.matchCase} onchange={changedOption} /> Aa <!-- i18n-ignore -->
+          <input type="checkbox" aria-label={$t("graph.searchMatchCase")} bind:checked={$changeOptions.matchCase} onchange={changedOption} /> Aa <!-- i18n-ignore -->
         </label>
         <input
           class="paths-input"
@@ -203,7 +207,7 @@
           title={$t("graph.pathsTitle")}
         />
       {/if}
-      <div class="segmented" role="radiogroup" aria-label={$t("graph.searchModeLabel")}>
+      <div class="segmented" role="radiogroup" aria-label={$t("graph.searchModeLabel")} use:roving={RADIOS}>
         <button
           role="radio"
           aria-checked={$searchMode === "highlight"}
@@ -262,7 +266,9 @@
     {#if loadingMore}
       <Loader2 size={11} class="spinner" />
     {/if}
-    {$t("graph.commitCount", { count: loadedCount, n: `${loadedCount.toLocaleString()}${hasMore ? "+" : ""}` })}
+    <span class="status-text">
+      {$t("graph.commitCount", { count: loadedCount, n: `${loadedCount.toLocaleString()}${hasMore ? "+" : ""}` })}
+    </span>
   </span>
   {#if hasMore}
     <button class="link-btn" title={$t("graph.loadAllTitle")} disabled={loadingMore} onclick={onloadall}>
@@ -331,6 +337,7 @@
     cursor: pointer;
     user-select: none;
     flex-shrink: 0;
+    min-height: 24px;
   }
   .opt input { margin: 0; accent-color: var(--color-accent); }
   .paths-input {
@@ -344,26 +351,32 @@
     color: var(--color-text-primary);
     font-family: var(--font-mono);
     font-size: 11px;
-    outline: none;
   }
-  .paths-input:focus { border-color: var(--color-accent); }
+  .paths-input:focus { border-color: var(--ink-accent); }
   .graph-toolbar {
     display: flex;
     align-items: center;
     gap: 4px;
-    height: 32px;
-    padding: 0 6px 0 8px;
+    min-height: 32px;
+    padding: 2px 6px 2px 8px;
+    box-sizing: border-box;
     flex-shrink: 0;
     border-bottom: 1px solid var(--color-border);
     background: var(--color-bg);
     font-size: 12px;
   }
 
+  /* The search controls take more lines when the panel is narrow. */
+  .graph-toolbar.searching {
+    flex-wrap: wrap;
+  }
+
   .search {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 4px;
-    flex: 1;
+    flex: 1 1 auto;
     min-width: 0;
     max-width: 640px;
   }
@@ -375,7 +388,9 @@
   }
 
   .search-input {
-    flex: 1;
+    /* The width decides when the toolbar wraps, not how wide the field gets. */
+    flex: 1 1 auto;
+    width: 80px;
     min-width: 80px;
     height: 24px;
     padding: 0 8px;
@@ -385,11 +400,10 @@
     color: var(--color-text-primary);
     font-size: 12px;
     font-family: inherit;
-    outline: none;
   }
 
   .search-input:focus {
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
   }
 
   .count {
@@ -426,7 +440,7 @@
   }
 
   .segmented button.on {
-    background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
     color: var(--color-text-primary);
   }
 
@@ -478,14 +492,19 @@
     color: var(--color-text-muted);
     font-size: 11px;
     white-space: nowrap;
-    flex-shrink: 0;
+    min-width: 0;
+  }
+
+  .status-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .link-btn {
     padding: 0 4px;
     border: none;
     background: none;
-    color: var(--color-accent);
+    color: var(--ink-accent);
     font-size: 11px;
     cursor: pointer;
     flex-shrink: 0;

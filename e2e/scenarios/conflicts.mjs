@@ -38,6 +38,7 @@ await scenario("Conflicts", {
       await startMerge();
       await app.sees(".op-banner .op-title", "Merge");
       for (const f of ["a.txt", "b.txt", "crlf.txt"]) await app.sees(".conflict-row .path", f);
+      await app.accessible("conflict banner");
     });
 
     await step("abort puts everything back", async () => {
@@ -55,6 +56,7 @@ await scenario("Conflicts", {
       assertEqual(read("a.txt"), TEXT.replace("middle", "ours\ntheirs"), "a.txt");
       // The resolver goes on to the next conflicted file by itself.
       await app.sees(".modal-title", "b.txt");
+      await app.accessible("conflict resolver");
       await app.click(".resolver .footer .btn", "Take theirs");
       await app.sees(".modal-title", "crlf.txt");
       assertEqual(read("b.txt"), "b theirs\n", "b.txt");

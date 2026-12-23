@@ -30,6 +30,7 @@
   import { settings } from "../../lib/stores/settings";
   import { toast, toastError } from "../../lib/stores/toasts";
   import * as tauri from "../../lib/tauri";
+  import { roving } from "../../lib/a11y/roving";
   import type { ConflictFile } from "../../lib/types/git";
   import { ask } from "@tauri-apps/plugin-dialog";
   import { parseConflicts } from "../../lib/conflictMarkers";
@@ -221,7 +222,7 @@
       </div>
       <div class="op-actions">
         {#if busy}
-          <span class="op-busy"><Loader2 size={13} class="spinner" /> {busy}…</span>
+          <span class="op-busy" role="status"><Loader2 size={13} class="spinner" /> {busy}…</span>
         {/if}
         {#if bisect}
           {#if bisect.first_bad}
@@ -294,12 +295,16 @@
           >{$t("conflicts.allTheirs")}</button>
         </div>
         {#if expanded}
-          <div class="conflict-list">
+          <!-- A tree, not a listbox: its rows hold buttons. -->
+          <div class="conflict-list" role="tree" aria-label={$t("conflicts.listLabel")} use:roving={{ items: ".conflict-row" }}>
             {#each conflicts as file (file.path)}
               <div
                 class="conflict-row"
-                role="button"
-                tabindex="0"
+                role="treeitem"
+                tabindex="-1"
+                aria-level={1}
+                aria-selected="false"
+                aria-label="{file.path}, {$t(kindLabels[file.kind])}"
                 onclick={() => resolve(file.path)}
                 onkeydown={(e) => onRowKey(e, file)}
                 oncontextmenu={(e) => {
@@ -321,12 +326,14 @@
                     disabled={!!fileBusy}
                     onclick={(e) => { e.stopPropagation(); takeSide([file.path], "ours"); }}
                     title={st.ours_label}
+                    aria-label="{$t("conflicts.ours")}: {st.ours_label}"
                   >{$t("conflicts.ours")}</button>
                   <button
                     class="mini-btn"
                     disabled={!!fileBusy}
                     onclick={(e) => { e.stopPropagation(); takeSide([file.path], "theirs"); }}
                     title={st.theirs_label}
+                    aria-label="{$t("conflicts.theirs")}: {st.theirs_label}"
                   >{$t("conflicts.theirs")}</button>
                   <button
                     class="mini-btn"
@@ -348,7 +355,7 @@
         {/if}
       </div>
     {:else if inOperation && st.kind !== "bisect"}
-      <div class="all-resolved">
+      <div class="all-resolved" role="status">
         <CheckCircle2 size={13} />
         {st.stopped_for_edit ? $t("conflicts.noConflictsContinue") : $t("conflicts.allResolvedContinue")}
       </div>
@@ -377,7 +384,7 @@
 
   .op-icon {
     display: flex;
-    color: var(--color-lane-2);
+    color: var(--ink-lane-2);
     flex-shrink: 0;
   }
 
@@ -433,14 +440,14 @@
 
   .op-btn.primary {
     background: var(--color-accent);
-    border-color: var(--color-accent);
+    border-color: var(--ink-accent);
     color: var(--color-on-accent);
     font-weight: 500;
   }
 
   .op-btn.primary:hover:not(:disabled) {
     background: var(--color-accent);
-    opacity: 0.9;
+    filter: brightness(1.08);
   }
 
   .op-btn.danger:hover:not(:disabled) {
@@ -489,7 +496,7 @@
   .link-btn {
     border: none;
     background: none;
-    color: var(--color-accent);
+    color: var(--ink-accent);
     font-size: 11px;
     cursor: pointer;
     padding: 2px 4px;
@@ -509,7 +516,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 3px 12px 3px 24px;
+    padding: 1px 12px 1px 24px;
     cursor: pointer;
     color: var(--color-text-primary);
   }
@@ -549,6 +556,7 @@
   .mini-btn {
     display: flex;
     align-items: center;
+    justify-content: center;
     padding: 1px 6px;
     border: 1px solid var(--color-border);
     border-radius: 3px;
@@ -563,8 +571,8 @@
   }
 
   .mini-btn:hover:not(:disabled) {
-    color: var(--color-accent);
-    border-color: var(--color-accent);
+    color: var(--ink-accent);
+    border-color: var(--ink-accent);
   }
 
   .all-resolved {

@@ -4,6 +4,7 @@
    * and the stash viewer.
    */
   import DiffHunk from "../diff/DiffHunk.svelte";
+  import StatusBadge from "../shared/StatusBadge.svelte";
   import { diffViewMode } from "../../lib/stores/ui";
   import { settings } from "../../lib/stores/settings";
   import { t } from "../../lib/i18n";
@@ -53,20 +54,6 @@
     for (const h of f.hunks) n += h.lines.length;
     return n;
   }
-
-  function badgeClass(status: string): string {
-    switch (status) {
-      case "added":
-        return "badge-added";
-      case "deleted":
-        return "badge-deleted";
-      case "renamed":
-      case "copied":
-        return "badge-renamed";
-      default:
-        return "badge-modified";
-    }
-  }
 </script>
 
 <div class="diff-file-list">
@@ -77,7 +64,7 @@
       {#if !hideHeaders}
         <button class="file-header" onclick={() => toggle(i)} aria-expanded={open} title={displayPath(file)}>
           {#if open}<ChevronDown size={12} />{:else}<ChevronRight size={12} />{/if}
-          <span class="status-badge {badgeClass(file.status)}">{file.status.charAt(0).toUpperCase()}</span>
+          <StatusBadge status={file.status} />
           {#if file.is_binary}<Binary size={13} />{:else if file.is_lfs}<Package size={13} />{:else}<FileText size={13} />{/if}
           <span class="file-path">{displayPath(file)}</span>
         </button>
@@ -142,38 +129,6 @@
 
   .file-header:hover {
     background: var(--color-surface-elevated);
-  }
-
-  .status-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    border-radius: 3px;
-    font-size: 10px;
-    font-weight: 700;
-    flex-shrink: 0;
-  }
-
-  .badge-added {
-    background: var(--color-diff-add-bg);
-    color: var(--color-diff-add-text);
-  }
-
-  .badge-deleted {
-    background: var(--color-diff-del-bg);
-    color: var(--color-diff-del-text);
-  }
-
-  .badge-modified {
-    background: color-mix(in srgb, var(--color-lane-2) 20%, transparent);
-    color: var(--color-lane-2);
-  }
-
-  .badge-renamed {
-    background: color-mix(in srgb, var(--color-accent) 20%, transparent);
-    color: var(--color-accent);
   }
 
   .file-path {
