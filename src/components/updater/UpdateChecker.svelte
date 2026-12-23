@@ -101,7 +101,9 @@
         <button class="btn-update" onclick={installUpdate}>{$t("common.retry")}</button>
         <button class="btn-secondary" onclick={dismissUpdateBanner}>{$t("common.close")}</button>
       {:else}
-        <button class="btn-update" onclick={installUpdate}>{$t("updater.updateRestart")}</button>
+        <button class="btn-update" onclick={installUpdate}>
+          {u.downloadOnly ? $t("updater.download") : $t("updater.updateRestart")}
+        </button>
         <button class="btn-secondary" onclick={skipUpdateVersion}>{$t("updater.skipVersion")}</button>
         <button class="btn-secondary" onclick={dismissUpdateBanner}>{$t("updater.later")}</button>
       {/if}

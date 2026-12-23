@@ -1,0 +1,61 @@
+name: Flatpak
+
+# Builds the Flatpak bundles from the .debs of the calling workflow (artifacts
+# `deb-X64` and `deb-ARM64`), starts each one, and leaves them as artifacts
+# `flatpak-<arch>`. Used by packaging.yml (pull requests) and release.yml.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            arch: x86_64
+          - os: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.os }}
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: deb-${{ runner.arch }}
+          path: dl
+
+      - name: Put the .deb next to the manifest
+        run: |
+          set -eu
+          ls -lR dl
+          cp dl/*.deb packaging/flatpak/twig.deb
+
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          manifest-path: packaging/flatpak/dev.hoxton.Twig.yml
+          bundle: twig.flatpak
+          arch: ${{ matrix.arch }}
+          branch: stable
+          cache-key: flatpak-builder-${{ hashFiles('packaging/flatpak/dev.hoxton.Twig.yml') }}
+          upload-artifact: false
+
+      - name: Install the bundle and start Twig
+        timeout-minutes: 5
+        run: bash .github/scripts/flatpak-smoke.sh twig.flatpak
+
+      - name: Name the bundle after its architecture
+        run: mv twig.flatpak twig-${{ matrix.arch }}.flatpak
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flatpak-${{ matrix.arch }}
+          path: twig-${{ matrix.arch }}.flatpak
+          retention-days: 7

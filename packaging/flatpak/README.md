@@ -1,11 +1,28 @@
 # Flatpak
 
-`dev.twig.app.yml` packages Twig for Flatpak on the GNOME 51 runtime (it
-provides WebKitGTK 4.1; keep it on a runtime Flathub still supports). It repackages the release `.deb` built from this
-repository, plus a git built from source (the runtime has none).
+`dev.hoxton.Twig.yml` packages Twig for Flatpak on the GNOME 51 runtime (it
+provides WebKitGTK 4.1; keep it on a runtime Flathub still supports). It repackages
+the release `.deb` built from this repository, plus a git built from source (the
+runtime has none).
 
-CI builds it on every PR that touches packaging (`.github/workflows/packaging.yml`,
-job *flatpak*) and uploads `twig.flatpak` as an artifact.
+`.github/workflows/flatpak.yml` builds it for x86_64 and aarch64, installs the bundle
+and starts Twig in it. It runs on every PR that touches packaging and in the release,
+which gets `Twig_<version>_<arch>.flatpak`.
+
+The app ID is `dev.hoxton.Twig`. Inside the Flatpak it also replaces the Tauri
+identifier `dev.twig.app` (`src-tauri/src/lib.rs`): the sandbox lets an app claim only
+D-Bus names below its own ID, and a second launch finds the running Twig through one.
+
+## Install a release
+
+```sh
+flatpak install ./Twig_<version>_x86_64.flatpak
+flatpak run dev.hoxton.Twig
+```
+
+The runtime comes from Flathub. A bundle doesn't update by itself: Twig says when a new
+version is out and links to it (`TWIG_UPDATES=notify` in the manifest), and you install it
+the same way.
 
 ## Build locally
 
@@ -16,8 +33,8 @@ cp src-tauri/target/release/bundle/deb/*.deb packaging/flatpak/twig.deb
 
 # 2. Build and install the Flatpak (needs flatpak-builder and the Flathub remote)
 flatpak install --user flathub org.gnome.Platform//51 org.gnome.Sdk//51
-flatpak-builder --user --install --force-clean build-dir packaging/flatpak/dev.twig.app.yml
-flatpak run dev.twig.app
+flatpak-builder --user --install --force-clean build-dir packaging/flatpak/dev.hoxton.Twig.yml
+flatpak run dev.hoxton.Twig
 ```
 
 ## Sandbox permissions
@@ -48,18 +65,29 @@ flatpak run dev.twig.app
 Commit signing with GPG uses the sandbox's own `gpg`; to sign with your host keys, add
 `--filesystem=xdg-run/gnupg:ro` (e.g. with Flatseal). SSH signing works through the agent.
 
-The in-app updater stays off in the Flatpak (Flatpak updates the app).
+## Every release
 
-## Flathub submission (human step)
+Add a `<release>` entry to `dev.hoxton.Twig.metainfo.xml`
+(`src/lib/guards/release.test.ts` fails without it), and point the screenshot links to a
+tag with current screenshots. Check the file with
+`appstreamcli validate --no-net packaging/flatpak/dev.hoxton.Twig.metainfo.xml`.
 
-Flathub builds from source in its own infrastructure, so a submission needs a
-manifest that builds Twig from a tagged source tarball (cargo + npm vendored
-sources via `flatpak-builder-tools`), not from the `.deb`:
+## Flathub
 
-1. Tag a release (`vX.Y.Z`).
-2. Generate `cargo-sources.json` and `node-sources.json` with
-   `flatpak-builder-tools` for that tag.
-3. Fork `flathub/flathub`, add `dev.twig.app.yml` (source build) and open the
-   submission PR following <https://docs.flathub.org/docs/for-app-authors/submission>.
-4. Verify ownership of the `dev.twig` app id domain (or switch to
-   `io.github.hoxton314.Twig`).
+Twig isn't on Flathub yet. What its rules
+(<https://docs.flathub.org/docs/for-app-authors/requirements>) mean here:
+
+- **The manifest must be written by hand.** Flathub accepts no AI-generated or AI-assisted
+  manifest, so the one in this directory can't be submitted or copied from. The same goes
+  for the text of the submission pull request and the replies in it.
+- **AI-generated parts have to be disclosed** in the submission: code, documentation and
+  packaging files such as the metainfo, with the approximate extent. Reviewers may reject an
+  app because of it.
+- It must build **from source and offline** (cargo and npm sources through
+  `flatpak-builder-tools`), not from the `.deb`.
+- The ID can't be changed after the submission, and `dev.hoxton.Twig` needs `hoxton.dev`
+  to answer over HTTPS. The app is verified with a token in a DNS record or in
+  `https://hoxton.dev/.well-known/org.flathub.VerifiedApps.txt`.
+
+`dev.hoxton.Twig.desktop`, `dev.hoxton.Twig.metainfo.xml` and the icon are upstream files
+a manifest can install from here.

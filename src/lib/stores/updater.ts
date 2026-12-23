@@ -1,14 +1,18 @@
 /**
  * Updater state shared by the update banner and Settings > About.
  *
- * `updater_supported` is false for installs owned by a system package
- * manager (AUR, dev builds); then nothing is ever checked or installed.
+ * `updater_mode` is `none` for installs owned by a system package manager
+ * (AUR) and dev builds; then nothing is ever checked or installed. A Flatpak
+ * bundle checks, but can only link to the download.
  */
 import { writable, get } from "svelte/store";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
-import { updaterSupported } from "../tauri";
+import { open as openUrl } from "@tauri-apps/plugin-shell";
+import { updaterMode } from "../tauri";
 import { settings, updateSettings } from "./settings";
+
+export const RELEASES_URL = "https://github.com/hoxton314/git-twig/releases";
 
 export type UpdaterStatus =
   | "unknown" // support not determined yet
@@ -32,6 +36,8 @@ export interface UpdaterState {
   lastChecked: number | null;
   /** Whether the banner should be shown for the available update. */
   bannerVisible: boolean;
+  /** This install can't replace itself: `installUpdate` opens the download page. */
+  downloadOnly: boolean;
 }
 
 export const updater = writable<UpdaterState>({
@@ -43,6 +49,7 @@ export const updater = writable<UpdaterState>({
   error: "",
   lastChecked: null,
   bannerVisible: false,
+  downloadOnly: false,
 });
 
 let pending: Update | null = null;
@@ -52,12 +59,14 @@ function patch(p: Partial<UpdaterState>) {
   updater.update((s) => ({ ...s, ...p }));
 }
 
-/** Resolve (once) whether this install may self-update. */
+/** Resolve (once) whether Twig looks for its own updates in this install. */
 export function ensureUpdaterSupport(): Promise<boolean> {
   if (!supportPromise) {
-    supportPromise = updaterSupported()
-      .catch(() => false)
-      .then((ok) => {
+    supportPromise = updaterMode()
+      .catch(() => "none" as const)
+      .then((mode) => {
+        const ok = mode !== "none";
+        patch({ downloadOnly: mode === "notify" });
         if (get(updater).status === "unknown") patch({ status: ok ? "idle" : "unsupported" });
         return ok;
       });
@@ -98,6 +107,15 @@ export async function checkForUpdates(manual: boolean): Promise<void> {
 
 export async function installUpdate(): Promise<void> {
   if (get(updater).status === "downloading") return; // double-click guard
+  if (get(updater).downloadOnly) {
+    try {
+      await openUrl(`${RELEASES_URL}/latest`);
+      patch({ bannerVisible: false });
+    } catch (e) {
+      patch({ status: "error", error: String(e), bannerVisible: true });
+    }
+    return;
+  }
   patch({ status: "downloading", downloaded: 0, total: 0, error: "", bannerVisible: true });
   try {
     const update = pending ?? (await check());

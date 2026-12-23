@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.hoxton.Twig</id>
+  <name>Twig</name>
+  <summary>See and shape your Git history</summary>
+  <summary xml:lang="pl">Przeglądaj i porządkuj historię Gita</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+  <developer id="dev.hoxton">
+    <name translate="no">hoxton314</name>
+  </developer>
+  <description>
+    <p>
+      Twig shows your repository as a graph of commits and branches, and lets you
+      work on it without the command line: stage single lines, commit, branch,
+      stash, rebase, and resolve conflicts side by side.
+    </p>
+    <p>
+      Reorder or squash commits, cherry-pick a range, find the commit that broke
+      something with bisect, search the code in any commit, and see who changed a
+      line and why. Most mistakes can be undone from the undo history.
+    </p>
+    <p>
+      Connect GitHub, GitLab or Gitea to browse and review pull requests, open new
+      ones and see the state of CI next to your branches. Access tokens are kept in
+      the system keyring.
+    </p>
+  </description>
+  <launchable type="desktop-id">dev.hoxton.Twig.desktop</launchable>
+  <icon type="stock">dev.hoxton.Twig</icon>
+  <categories>
+    <category>Development</category>
+    <category>RevisionControl</category>
+  </categories>
+  <url type="homepage">https://hoxton314.github.io/git-twig/</url>
+  <url type="bugtracker">https://github.com/hoxton314/git-twig/issues</url>
+  <url type="vcs-browser">https://github.com/hoxton314/git-twig</url>
+  <branding>
+    <color type="primary" scheme_preference="light">#a9c3fb</color>
+    <color type="primary" scheme_preference="dark">#34508f</color>
+  </branding>
+  <requires>
+    <display_length compare="ge">800</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <!-- Images by tag, not by branch: a store page must not change under a release. -->
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/hoxton314/git-twig/v0.7.1/docs/screenshots/01-main.png</image>
+      <caption>The commit graph with branches, changes and the diff of a commit</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/hoxton314/git-twig/v0.7.1/docs/screenshots/04-conflict.png</image>
+      <caption>Resolving a merge conflict</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/hoxton314/git-twig/v0.7.1/docs/screenshots/03-rebase.png</image>
+      <caption>Reordering and squashing commits in an interactive rebase</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/hoxton314/git-twig/v0.7.1/docs/screenshots/05-blame.png</image>
+      <caption>Who last changed each line of a file</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/hoxton314/git-twig/v0.7.1/docs/screenshots/07-light.png</image>
+      <caption>The light theme</caption>
+    </screenshot>
+  </screenshots>
+  <!-- One entry per release, newest first; src/lib/guards/release.test.ts checks the first one. -->
+  <releases>
+    <release version="0.7.1" date="2026-12-22">
+      <url type="details">https://github.com/hoxton314/git-twig/releases/tag/v0.7.1</url>
+      <description>
+        <p>Fixes fetch, pull and push right after an update of the AppImage.</p>
+      </description>
+    </release>
+    <release version="0.7.0" date="2026-12-22">
+      <url type="details">https://github.com/hoxton314/git-twig/releases/tag/v0.7.0</url>
+      <description>
+        <p>Pull request reviews for GitHub, GitLab and Gitea, and many fixes:</p>
+        <ul>
+          <li>Read and answer the conversation, and resolve threads</li>
+          <li>Comment on lines, then approve or request changes</li>
+          <li>Pulling with local changes or during a merge is safer</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.6.2" date="2026-11-29">
+      <url type="details">https://github.com/hoxton314/git-twig/releases/tag/v0.6.2</url>
+    </release>
+  </releases>
+</component>

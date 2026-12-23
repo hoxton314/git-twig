@@ -103,7 +103,7 @@ jobs:
           releaseBody: |
             See the assets below to download and install Twig v__VERSION__.
 
-            **Linux** (x86_64 `amd64` or ARM64 `aarch64`/`arm64`): Download the `.deb` or `.rpm`, or the `.AppImage` for any other distribution (it updates itself)
+            **Linux** (x86_64 `amd64` or ARM64 `aarch64`/`arm64`): Download the `.deb` or `.rpm`, or the `.AppImage` (it updates itself) or `.flatpak` for any other distribution
             **macOS**: Download the `.dmg`
             **Windows**: Download the `.exe` installer
           releaseDraft: true
@@ -119,6 +119,39 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           cp src-tauri/icons/icon.png twig.png
           gh release upload "$TAG" twig.desktop twig.png --clobber
+
+      # Input of flatpak.yml.
+      - uses: actions/upload-artifact@v4
+        if: startsWith(matrix.os, 'ubuntu-')
+        with:
+          name: deb-${{ runner.arch }}
+          path: src-tauri/target/release/bundle/deb/*.deb
+          retention-days: 1
+
+  # Flatpak bundles made from the .debs above.
+  flatpak:
+    needs: build-and-release
+    uses: ./.github/workflows/flatpak.yml
+
+  upload-flatpak:
+    needs: flatpak
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: flatpak-*
+          merge-multiple: true
+          path: dl
+      - name: Add the bundles to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          for arch in x86_64 aarch64; do
+            f="Twig_${GITHUB_REF_NAME#v}_$arch.flatpak"
+            mv "dl/twig-$arch.flatpak" "$f"
+            gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" "$f" --clobber
+          done
 
   # Each matrix job read-modify-writes latest.json on the release, so a
   # near-simultaneous finish can drop a platform. Fail loudly if that happens

@@ -4,12 +4,10 @@
   import { open as openUrl } from "@tauri-apps/plugin-shell";
   import { RefreshCw, Loader2, CheckCircle2, AlertTriangle, Download, ExternalLink } from "lucide-svelte";
   import { globalSettings, updateGlobalSettings } from "../../lib/stores/settings";
-  import { updater, checkForUpdates, ensureUpdaterSupport, installUpdate } from "../../lib/stores/updater";
+  import { updater, checkForUpdates, ensureUpdaterSupport, installUpdate, RELEASES_URL } from "../../lib/stores/updater";
   import { renderMarkdown } from "../../lib/markdown";
   import { toastError } from "../../lib/stores/toasts";
   import { t, tr } from "../../lib/i18n";
-
-  const RELEASES_URL = "https://github.com/hoxton314/git-twig/releases";
 
   const s = $derived($globalSettings);
   const u = $derived($updater);
@@ -85,7 +83,9 @@
         </div>
         <div class="setting-control actions">
           {#if u.status === "available"}
-            <button class="btn-primary" onclick={installUpdate}>{$t("settings.about.updateRestart")}</button>
+            <button class="btn-primary" onclick={installUpdate}>
+              {u.downloadOnly ? $t("updater.download") : $t("settings.about.updateRestart")}
+            </button>
           {/if}
           <button class="btn-secondary" onclick={() => checkForUpdates(true)} disabled={busy || u.status === "unknown"}>
             <RefreshCw size={12} aria-hidden="true" /> {$t("settings.about.checkNow")}

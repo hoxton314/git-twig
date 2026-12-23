@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/release.yml'
       - '.github/workflows/packaging.yml'
+      - '.github/workflows/flatpak.yml'
       - '.github/workflows/ci.yml'
       - 'src-tauri/tauri.conf.json'
       - 'src-tauri/Cargo.toml'
@@ -102,33 +103,17 @@ jobs:
             src-tauri/target/release/bundle/deb/*.deb
           retention-days: 7
 
-  # The Flatpak repackages the amd64 .deb built above (see packaging/flatpak).
+      # Input of flatpak.yml.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb-${{ runner.arch }}
+          path: src-tauri/target/release/bundle/deb/*.deb
+          retention-days: 1
+
+  # The Flatpaks repackage the .debs built above, like in the release.
   flatpak:
     needs: linux
-    runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
-      options: --privileged
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: twig-linux-amd64
-          path: dl
-
-      - name: Put the .deb next to the manifest
-        run: |
-          set -eu
-          ls -R dl
-          cp dl/deb/*.deb packaging/flatpak/twig.deb
-
-      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
-        with:
-          manifest-path: packaging/flatpak/dev.twig.app.yml
-          bundle: twig.flatpak
-          cache-key: flatpak-builder-${{ hashFiles('packaging/flatpak/dev.twig.app.yml') }}
+    uses: ./.github/workflows/flatpak.yml
 
   # macOS and Windows bundles through the same signing scripts as the
   # release. PRs never get secrets, so this checks the unsigned path: the
