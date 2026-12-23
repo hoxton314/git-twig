@@ -38,19 +38,20 @@ modules:
   - name: git
     buildsystem: simple
     build-commands:
-      - make -j"$FLATPAK_BUILDER_N_JOBS" prefix=/app NO_TCLTK=1 NO_GETTEXT=1 NO_PERL=1 NO_PYTHON=1 NO_RUST=1 INSTALL_SYMLINKS=1 all
-      - make prefix=/app NO_TCLTK=1 NO_GETTEXT=1 NO_PERL=1 NO_PYTHON=1 NO_RUST=1 INSTALL_SYMLINKS=1 install
+      # A prefix of its own: git's programs are links to its bin/git, which must
+      # not be the wrapper below.
+      - make -j"$FLATPAK_BUILDER_N_JOBS" prefix=/app/git NO_TCLTK=1 NO_GETTEXT=1 NO_PERL=1 NO_PYTHON=1 NO_RUST=1 INSTALL_SYMLINKS=1 all
+      - make prefix=/app/git NO_TCLTK=1 NO_GETTEXT=1 NO_PERL=1 NO_PYTHON=1 NO_RUST=1 INSTALL_SYMLINKS=1 install
       # `credential.helper=libsecret` from the user's config works in the sandbox.
       - make -C contrib/credential/libsecret
-      - install -Dm755 contrib/credential/libsecret/git-credential-libsecret /app/libexec/git-core/git-credential-libsecret
+      - install -Dm755 contrib/credential/libsecret/git-credential-libsecret /app/git/libexec/git-core/git-credential-libsecret
       # Read the host user's git config like git outside the sandbox does:
       # Flatpak points XDG_CONFIG_HOME into ~/.var/app, which would hide
       # ~/.config/git/config and ~/.config/git/ignore.
-      - rm /app/bin/git
       - install -Dm755 git-wrapper.sh /app/bin/git
     cleanup:
-      - /share/man
-      - /share/gitweb
+      - /git/share/man
+      - /git/share/gitweb
     sources:
       - type: archive
         url: https://mirrors.edge.kernel.org/pub/software/scm/git/git-2.55.0.tar.xz

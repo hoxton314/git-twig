@@ -48,6 +48,7 @@ jobs:
           upload-artifact: false
 
       - name: Install the bundle and start Twig
+        timeout-minutes: 5
         run: bash .github/scripts/flatpak-smoke.sh twig.flatpak
 
       - name: Name the bundle after its architecture

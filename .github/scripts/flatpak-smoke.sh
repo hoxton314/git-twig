@@ -31,7 +31,20 @@ echo "started as $ID"
 timeout 60 flatpak run "$ID"
 echo "single instance works"
 
-flatpak run --command=git "$ID" --version
+# git in the sandbox: the user's own configuration, a commit, and a clone (which
+# starts git's other programs).
+git_test=$HOME/twig-smoke
+mkdir -p "$HOME/.config/git"
+git config --file "$HOME/.config/git/config" user.name "Smoke Test"
+git config --file "$HOME/.config/git/config" user.email smoke@example.com
+sandbox_git() { timeout 60 flatpak run --command=git "$ID" "$@"; }
+sandbox_git --version
+sandbox_git init -q "$git_test/a"
+sandbox_git -C "$git_test/a" commit -q --allow-empty -m "from the sandbox"
+sandbox_git clone -q "file://$git_test/a" "$git_test/b"
+[ "$(sandbox_git -C "$git_test/b" log -1 --format='%an: %s')" = "Smoke Test: from the sandbox" ] \
+  || { echo "::error::git doesn't work in the sandbox"; exit 1; }
+echo "git works"
 
 sleep 5
 owned || { echo "::error::Twig stopped by itself"; exit 1; }
