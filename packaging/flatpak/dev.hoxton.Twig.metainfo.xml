@@ -72,6 +72,18 @@
   </screenshots>
   <!-- One entry per release, newest first; src/lib/guards/release.test.ts checks the first one. -->
   <releases>
+    <release version="0.8.0" date="2026-12-23">
+      <url type="details">https://github.com/hoxton314/git-twig/releases/tag/v0.8.0</url>
+      <description>
+        <p>Twig is easier to see, to use without a mouse, and to install:</p>
+        <ul>
+          <li>Zoom the interface from 80% to 200%</li>
+          <li>Reach everything with the keyboard; F6 moves between panels</li>
+          <li>Better contrast in both themes and names for screen readers</li>
+          <li>Flatpak bundles on the releases page</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.7.1" date="2026-12-22">
       <url type="details">https://github.com/hoxton314/git-twig/releases/tag/v0.7.1</url>
       <description>

@@ -44,12 +44,13 @@
 | **Arch Linux** | `yay -S twig-bin` ([AUR](https://aur.archlinux.org/packages/twig-bin)) |
 | **Debian / Ubuntu** | `.deb` from the [latest release](https://github.com/hoxton314/git-twig/releases/latest) (x86_64 and ARM64) |
 | **Fedora / openSUSE** | `.rpm` from the latest release (x86_64 and ARM64) |
-| **Any Linux** | `.AppImage` from the latest release |
+| **Any Linux** | `.AppImage` or `.flatpak` from the latest release (x86_64 and ARM64) |
 | **macOS** | Universal `.dmg` (Intel and Apple Silicon) |
 | **Windows** | `-setup.exe` installer |
 
 `.deb`, `.rpm`, AppImage, macOS and Windows installs update themselves from inside the app; the AUR
-package updates through pacman. macOS and Windows builds are not code-signed yet, so the first
+package updates through pacman. The Flatpak tells you when a new version is out, and you install it
+with `flatpak install ./Twig_<version>_<arch>.flatpak`. macOS and Windows builds are not code-signed yet, so the first
 launch shows a security prompt.
 
 Open a repository from the terminal with `twig .` (or `twig path/to/repo …`); a running Twig picks
