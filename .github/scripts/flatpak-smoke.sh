@@ -34,7 +34,9 @@ echo "single instance works"
 # git in the sandbox: the user's own configuration, a commit, and a clone (which
 # starts git's other programs).
 git_test=$HOME/twig-smoke
-mkdir -p "$HOME/.config/git"
+# Made out here: in CI the home directory belongs to another user than root, and
+# the sandbox's root has no special rights.
+mkdir -p "$HOME/.config/git" "$git_test"
 git config --file "$HOME/.config/git/config" user.name "Smoke Test"
 git config --file "$HOME/.config/git/config" user.email smoke@example.com
 sandbox_git() { timeout 60 flatpak run --command=git "$ID" "$@"; }
