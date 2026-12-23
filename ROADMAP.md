@@ -13,9 +13,8 @@ Order within a release is rough priority.
   line staging, conflict resolution, history pagination.
 - [x] Verify hosting integrations against live services: pull requests, CI status, GitLab, Gitea.
 - [x] CI on every push and pull request (type check, build, clippy, tests) via `.github/workflows/ci.yml`.
-- [ ] Settle open decisions: ~~whether whitespace-only changes are hidden by default~~ (shown, like git); register the
-  OAuth app to enable "Sign in with GitHub" (the build reads `TWIG_GITHUB_OAUTH_CLIENT_ID`;
-  the app itself still needs registering).
+- [x] Settle open decisions: whitespace-only changes are shown by default, like git; the OAuth app
+  for "Sign in with GitHub" is registered, and release builds include its client ID.
 
 ## v0.4 — Foundations and everyday gaps
 
