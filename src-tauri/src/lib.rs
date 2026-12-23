@@ -13,6 +13,12 @@ use state::AppState;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     commands::cli::record_startup_args();
+    let mut context = tauri::generate_context!();
+    // The sandbox only lets a Flatpak claim D-Bus names below its own ID, and
+    // the single-instance name is made from the identifier.
+    if let Ok(id) = std::env::var("FLATPAK_ID") {
+        context.config_mut().identifier = id;
+    }
     tauri::Builder::default()
         // Must be the first plugin: a second launch exits here and forwards
         // its arguments to the running instance.
@@ -244,6 +250,6 @@ pub fn run() {
             // Diff viewer: partial (hunk/line) staging
             commands::hunks::apply_diff_selection,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running Twig");
 }

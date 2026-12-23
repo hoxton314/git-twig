@@ -1,8 +1,11 @@
-# Flatpak manifest for Twig. Built in CI by .github/workflows/packaging.yml
-# from the release .deb (Twig itself is a Tauri app built with cargo/npm;
-# repackaging the tested binary keeps the Flatpak identical to the deb).
-# See README.md here for local builds and Flathub submission.
-app-id: dev.twig.app
+# Flatpak manifest for Twig, for the bundle on the GitHub releases page. Built
+# by .github/workflows/flatpak.yml from the .deb of the same run (Twig itself is
+# a Tauri app built with cargo/npm; repackaging the tested binary keeps the
+# Flatpak identical to the deb). See README.md here for local builds.
+#
+# Don't submit this file to Flathub: a manifest there has to build from source
+# and be written by hand (README.md, "Flathub").
+app-id: dev.hoxton.Twig
 runtime: org.gnome.Platform
 runtime-version: '51'
 sdk: org.gnome.Sdk
@@ -59,17 +62,15 @@ modules:
       - ar x twig.deb
       - tar -xf data.tar.gz
       - install -Dm755 usr/bin/twig /app/bin/twig
-      - install -Dm644 usr/share/applications/Twig.desktop /app/share/applications/dev.twig.app.desktop
-      # The window's app id is the identifier, so the renamed file matches it.
-      - desktop-file-edit --set-icon=dev.twig.app /app/share/applications/dev.twig.app.desktop
+      - install -Dm644 dev.hoxton.Twig.desktop /app/share/applications/dev.hoxton.Twig.desktop
       - |
         for png in usr/share/icons/hicolor/*/apps/*.png; do
           size=$(basename "$(dirname "$(dirname "$png")")")
           case "$size" in *@*) continue ;; esac  # skip HiDPI duplicates
-          install -Dm644 "$png" "/app/share/icons/hicolor/$size/apps/dev.twig.app.png"
+          install -Dm644 "$png" "/app/share/icons/hicolor/$size/apps/dev.hoxton.Twig.png"
         done
-      - install -Dm644 twig-icon.svg /app/share/icons/hicolor/scalable/apps/dev.twig.app.svg
-      - install -Dm644 dev.twig.app.metainfo.xml /app/share/metainfo/dev.twig.app.metainfo.xml
+      - install -Dm644 twig-icon.svg /app/share/icons/hicolor/scalable/apps/dev.hoxton.Twig.svg
+      - install -Dm644 dev.hoxton.Twig.metainfo.xml /app/share/metainfo/dev.hoxton.Twig.metainfo.xml
     sources:
       # Copied here by CI (or by hand, see README.md) from
       # src-tauri/target/release/bundle/deb/*.deb.
@@ -78,4 +79,6 @@ modules:
       - type: file
         path: ../../src-tauri/icons/twig-icon.svg
       - type: file
-        path: dev.twig.app.metainfo.xml
+        path: dev.hoxton.Twig.desktop
+      - type: file
+        path: dev.hoxton.Twig.metainfo.xml

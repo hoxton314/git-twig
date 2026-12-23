@@ -46,8 +46,8 @@ Order within a release is rough priority.
 - [x] System notifications (new upstream commits, CI finished).
 - [x] Custom themes and translations (Polish is the first translation).
 - [x] Packaging: Flatpak or AppImage (in-app updates for distros without deb/rpm/AUR), signed and
-  notarized macOS and Windows builds, Linux ARM64 builds. (AppImage and ARM64 ship; the Flatpak
-  manifest is built in CI but not yet on Flathub; signing is wired up and needs the certificates
+  notarized macOS and Windows builds, Linux ARM64 builds. (AppImage and ARM64 ship; Flatpak
+  bundles are part of each release from 0.8, but Twig isn't on Flathub; signing is wired up and needs the certificates
   described in `docs/SIGNING.md`.)
 
 ## v0.7 — Reviews
