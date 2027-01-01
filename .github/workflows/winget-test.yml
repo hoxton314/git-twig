@@ -1,0 +1,72 @@
+name: winget test (temporary)
+on:
+  push:
+    branches: [test/winget]
+permissions:
+  contents: read
+jobs:
+  winget:
+    strategy:
+      fail-fast: false
+      matrix:
+        winget: [preinstalled, latest]
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Newest winget
+        if: matrix.winget == 'latest'
+        run: |
+          $tag = (gh api repos/microsoft/winget-cli/releases/latest | ConvertFrom-Json).tag_name
+          gh release download $tag -R microsoft/winget-cli -p '*.msixbundle' -p '*Dependencies.zip' -D wg
+          Expand-Archive wg\*Dependencies.zip wg\deps
+          foreach ($d in (Get-ChildItem wg\deps\x64\*.appx).FullName) { try { Add-AppxPackage $d } catch { "skip $d" } }
+          Add-AppxPackage (Get-ChildItem wg\*.msixbundle).FullName -ForceApplicationShutdown
+      - name: Official source
+        run: |
+          function Entry { Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Where-Object DisplayName -like '*Twig*' | ForEach-Object { "$($_.PSChildName) $($_.DisplayVersion)" } }
+          function Shot($name) {
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$pwd\screen-$name.png")
+          }
+          function Run($name, $arguments) {
+            $p = Start-Process winget -ArgumentList $arguments -PassThru -RedirectStandardOutput "$name.txt"
+            $null = $p.Handle
+            $done = $p.WaitForExit(80000)
+            "== winget $arguments"; "finished: $done, code $($p.ExitCode)"
+            Get-Content "$name.txt" | Where-Object { $_ -match '\w' -and $_ -notmatch '[█▒]' } | Select-Object -Last 8
+            "smartscreen processes: $(@(Get-Process *smartscreen* -ErrorAction SilentlyContinue).Count)"
+            Shot $name
+            if (-not $done -or $p.ExitCode) { throw "winget $name failed" }
+          }
+          winget --version
+          Run 'source' 'source update --name winget'
+          Run 'search' 'search twig --source winget --accept-source-agreements'
+          gh release download v0.7.1 -R hoxton314/git-twig -p '*x64-setup.exe' -D old
+          $p = Start-Process (Get-ChildItem old\*.exe).FullName -ArgumentList /S -PassThru; $null = $p.WaitForExit(60000)
+          "installed from the website: $(Entry)"
+          Run 'upgrade' 'upgrade hoxton314.Twig --accept-package-agreements --accept-source-agreements'
+          "after the upgrade: $(Entry)"
+          if ((Entry) -ne 'Twig 0.8.0') { throw 'wrong entry' }
+          & "$env:LOCALAPPDATA\Twig\uninstall.exe" /S; Start-Sleep 6
+          if (Entry) { throw 'still registered' }
+          Run 'install' 'install hoxton314.Twig --accept-package-agreements --accept-source-agreements'
+          "after a new install: $(Entry)"
+          if ((Entry) -ne 'Twig 0.8.0') { throw 'wrong entry' }
+          winget list hoxton314.Twig --accept-source-agreements | Select-Object -Last 3
+          $p = Start-Process "$env:LOCALAPPDATA\Twig\twig.exe" -PassThru; Start-Sleep 10; $p.Refresh()
+          if ($p.HasExited) { throw 'Twig exited' }
+          "running: $($p.MainWindowTitle)"; Shot 'app'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screen-${{ matrix.winget }}
+          path: screen*.png
+          retention-days: 1
