@@ -46,7 +46,7 @@
 | **Fedora / openSUSE** | `.rpm` from the latest release (x86_64 and ARM64) |
 | **Any Linux** | `.AppImage` or `.flatpak` from the latest release (x86_64 and ARM64) |
 | **macOS** | Universal `.dmg` (Intel and Apple Silicon) |
-| **Windows** | `-setup.exe` installer |
+| **Windows** | `winget install hoxton314.Twig`, or the `-setup.exe` installer from the latest release |
 
 `.deb`, `.rpm`, AppImage, macOS and Windows installs update themselves from inside the app; the AUR
 package updates through pacman. The Flatpak tells you when a new version is out, and you install it
