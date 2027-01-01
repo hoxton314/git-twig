@@ -588,7 +588,7 @@ Settings auto-save; most diff/graph options can be **overridden per repository**
 - Linux (Wayland-first, X11 too), macOS (universal Intel + Apple Silicon) and Windows.
 - Automatic WebKitGTK workarounds for Wayland and NVIDIA GPUs.
 - Packages: AUR (`twig-bin`), `.deb` and `.rpm` (x86_64 and ARM64), AppImage, Flatpak
-  bundles, macOS `.dmg`, Windows installer.
+  bundles, macOS `.dmg`, winget (`hoxton314.Twig`) and a Windows installer.
 - Small footprint (about 13 MB `.deb`, 6 MB Windows installer).
 - Reads via libgit2 in-process; all writes go through the system `git`, so hooks, LFS, signing and
   credential helpers behave exactly as on the command line.
